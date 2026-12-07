@@ -11,6 +11,9 @@ import {
 import './CollectionPage.css'
 
 function CollectionPage({
+  user,
+onProfile,
+onAdmin,
   collection,
   userId,
   isUpdating,
@@ -268,6 +271,9 @@ const sortedMovies = [...watchedMovies].sort((a, b) => {
     <>
       <Navbar
         activePage="collection"
+        user={user}
+        onProfile={onProfile}
+        onAdmin={onAdmin}
         onDiscover={onDiscover}
         onWatchlist={onWatchlist}
         onLogout={onLogout}

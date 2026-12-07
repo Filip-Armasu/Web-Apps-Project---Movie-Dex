@@ -1,30 +1,33 @@
-export async function apiRequest(
-    endpoint,
-    options = {}
-  ) {
-    const response = await fetch(endpoint, {
-      ...options,
-      credentials: 'same-origin',
-      headers: {
-        ...(options.body
-          ? { 'Content-Type': 'application/json' }
-          : {}),
-        ...options.headers,
-      },
-    })
 
-    const data = await response.json().catch(() => null)
+export async function apiRequest(endpoint, options = {}) {
+  const isFormData = options.body instanceof FormData;
 
-    if (!response.ok) {
-      const error = new Error(
-        data?.error ||
-        data?.message ||
-        'Something went wrong. Please try again.'
-      )
+  const headers = new Headers(options.headers || {});
 
-      error.status = response.status
-      throw error
-    }
-
-    return data
+  if (isFormData) {
+    headers.delete('Content-Type');
+  } else if (options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
   }
+
+  const response = await fetch(endpoint, {
+    ...options,
+    credentials: 'same-origin',
+    headers,
+  });
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const error = new Error(
+      data?.error ||
+      data?.message ||
+      'Something went wrong. Please try again.'
+    );
+
+    error.status = response.status;
+    throw error;
+  }
+
+  return data;
+}

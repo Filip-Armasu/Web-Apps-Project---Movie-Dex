@@ -4,6 +4,9 @@ import './WatchlistPage.css'
 import Navbar from '../components/Navbar'
 
 function WatchlistPage({
+  user,
+onProfile,
+onAdmin,
   watchlist,
   isUpdating,
   onRemove,
@@ -19,6 +22,9 @@ function WatchlistPage({
     <>
       <Navbar
         activePage="watchlist"
+        user={user}
+        onProfile={onProfile}
+        onAdmin={onAdmin}
         onDiscover={onDiscover}
         onCollection={onCollection}
         onLogout={onLogout}

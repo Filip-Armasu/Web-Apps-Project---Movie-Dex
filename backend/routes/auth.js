@@ -377,3 +377,57 @@ router.post('/profile/avatar', requireAuth, (req, res) => {
     );
   });
 });
+
+// Reset avatar to default
+router.delete('/profile/avatar', requireAuth, (req, res) => {
+  db.run(
+    'UPDATE users SET avatar = NULL WHERE id = ?',
+    [req.user.id],
+    function (updateErr) {
+      if (updateErr) {
+        console.error(updateErr);
+
+        return res.status(500).json({
+          error: 'Internal server error'
+        });
+      }
+
+      if (this.changes === 0) {
+        return res.status(404).json({
+          error: 'User not found'
+        });
+      }
+
+      db.get(
+        'SELECT id, username, email, role, avatar FROM users WHERE id = ?',
+        [req.user.id],
+        (selectErr, updatedUser) => {
+          if (selectErr) {
+            console.error(selectErr);
+
+            return res.status(500).json({
+              error: 'Internal server error'
+            });
+          }
+
+          if (!updatedUser) {
+            return res.status(404).json({
+              error: 'User not found'
+            });
+          }
+
+          return res.status(200).json({
+            message: 'Default avatar restored successfully',
+            user: {
+              id: updatedUser.id,
+              username: updatedUser.username,
+              email: updatedUser.email,
+              role: updatedUser.role,
+              avatar: updatedUser.avatar ?? null
+            }
+          });
+        }
+      );
+    }
+  );
+});

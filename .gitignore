@@ -1,3 +1,6 @@
 node_modules/
 .env
 database.sqlite
+
+# User-uploaded files
+/backend/uploads/

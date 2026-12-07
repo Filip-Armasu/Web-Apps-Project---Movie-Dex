@@ -23,6 +23,9 @@ const genres = [
 
 function HomePage({
   userId,
+  user,
+onProfile,
+onAdmin,
   watchlist,
   collection,
   isUpdating,
@@ -286,6 +289,9 @@ useEffect(() => {
     <main className="home">
      <Navbar
   activePage="home"
+  user={user}
+  onProfile={onProfile}
+  onAdmin={onAdmin}
   onDiscover={onDiscover}
   onWatchlist={onWatchlist}
   onCollection={onCollection}

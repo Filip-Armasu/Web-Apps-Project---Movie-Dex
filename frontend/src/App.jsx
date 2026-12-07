@@ -6,6 +6,8 @@ import SignUpPage from './pages/SignUpPage'
 import HomePage from './pages/HomePage'
 import WatchlistPage from './pages/WatchlistPage'
 import CollectionPage from './pages/CollectionPage'
+import ProfilePage from './pages/ProfilePage'
+import AdminDashboard from './pages/AdminDashboard'
 
 import {
   getUserMovies,
@@ -22,13 +24,22 @@ const AUTHENTICATED_PAGES = [
   'home',
   'watchlist',
   'collection',
+  'profile',
+  'admin',
 ]
 
-function getSavedPage() {
+function getSavedPage(user) {
   try {
     const savedPage = sessionStorage.getItem(
       PAGE_STORAGE_KEY
     )
+
+    if (
+      savedPage === 'admin' &&
+      user?.role !== 'admin'
+    ) {
+      return 'home'
+    }
 
     return AUTHENTICATED_PAGES.includes(savedPage)
       ? savedPage
@@ -78,7 +89,7 @@ function App() {
 
           if (!controller.signal.aborted) {
             setUser(data.user)
-            setCurrentPage(getSavedPage())
+setCurrentPage(getSavedPage(data.user))
           }
         }
       } catch (error) {
@@ -292,6 +303,15 @@ const clearSession = useCallback((nextPage = 'login') => {
       removeUserMovie(movieId)
     )
   }
+// Navigate to the administrator dashboard
+function openAdminDashboard() {
+  if (
+    user?.role === 'admin' &&
+    !updatingRef.current
+  ) {
+    setCurrentPage('admin')
+  }
+}
 
   // Authentication loading screen
   if (isCheckingAuth) {
@@ -324,6 +344,8 @@ const clearSession = useCallback((nextPage = 'login') => {
   if (currentPage === 'home' && user) {
     return (
       <HomePage
+      user={user}
+onProfile={() => setCurrentPage('profile')}
         userId={user?.id}
         watchlist={watchlist.map((movie) => movie.id)}
         collection={collection.map((movie) => movie.id)}
@@ -334,6 +356,7 @@ const clearSession = useCallback((nextPage = 'login') => {
         onCollection={() => setCurrentPage('collection')}
         onLogout={handleLogout}
         onSessionExpired={clearSession}
+        onAdmin={openAdminDashboard}
       />
     )
   }
@@ -342,6 +365,8 @@ const clearSession = useCallback((nextPage = 'login') => {
   if (currentPage === 'watchlist' && user) {
     return (
       <WatchlistPage
+      user={user}
+onProfile={() => setCurrentPage('profile')}
         watchlist={watchlist}
         isUpdating={isUpdating}
         onRemove={removeFromWatchlist}
@@ -349,6 +374,7 @@ const clearSession = useCallback((nextPage = 'login') => {
         onDiscover={() => setCurrentPage('home')}
         onCollection={() => setCurrentPage('collection')}
         onLogout={handleLogout}
+        onAdmin={openAdminDashboard}
       />
     )
   }
@@ -357,6 +383,8 @@ const clearSession = useCallback((nextPage = 'login') => {
 if (currentPage === 'collection' && user) {
   return (
     <CollectionPage
+    user={user}
+onProfile={() => setCurrentPage('profile')}
       collection={collection}
       userId={user.id}
       isUpdating={isUpdating}
@@ -365,10 +393,90 @@ if (currentPage === 'collection' && user) {
       onRemove={removeFromCollection}
       onLogout={handleLogout}
       onSessionExpired={clearSession}
+      onAdmin={openAdminDashboard}
+    />
+  )
+}
+// Profile page
+if (currentPage === 'profile' && user) {
+  const profileSession = sessionRef.current
+
+  return (
+    <ProfilePage
+      user={user}
+      watchlist={watchlist}
+      collection={collection}
+      isLoadingMovies={isLoadingMovies}
+      onDiscover={() => setCurrentPage('home')}
+      onWatchlist={() => setCurrentPage('watchlist')}
+      onCollection={() => setCurrentPage('collection')}
+      onLogout={handleLogout}
+      onAdmin={openAdminDashboard}
+
+      onSessionExpired={() => {
+        if (profileSession === sessionRef.current) {
+          clearSession()
+        }
+      }}
+
+      onProfileUpdated={updatedUser => {
+        if (
+          profileSession !== sessionRef.current ||
+          !updatedUser ||
+          updatedUser.id !== user.id
+        ) {
+          return
+        }
+
+        setUser(currentUser => {
+          if (
+            profileSession !== sessionRef.current ||
+            currentUser?.id !== updatedUser.id
+          ) {
+            return currentUser
+          }
+
+          return updatedUser
+        })
+      }}
     />
   )
 }
 
+// Administrator dashboard
+if (currentPage === 'admin' && user) {
+  if (user.role !== 'admin') {
+    return (
+      <main className="admin-access-denied">
+        <h1>Access Denied</h1>
+
+        <p>
+          Administrator privileges are required.
+        </p>
+
+        <button
+          type="button"
+          onClick={() => setCurrentPage('home')}
+        >
+          Return to Discover
+        </button>
+      </main>
+    )
+  }
+
+  return (
+    <AdminDashboard
+      user={user}
+      onDiscover={() => setCurrentPage('home')}
+      onWatchlist={() => setCurrentPage('watchlist')}
+      onCollection={() => setCurrentPage('collection')}
+      onProfile={() => setCurrentPage('profile')}
+      onAdmin={openAdminDashboard}
+      onLogout={handleLogout}
+      onSessionExpired={clearSession}
+    />
+  )
+}
   // Login page
   if (currentPage === 'login') {
     return (
