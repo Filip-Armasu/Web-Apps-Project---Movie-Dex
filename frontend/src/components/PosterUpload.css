@@ -1,0 +1,122 @@
+.poster-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.poster-upload__zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 16px;
+  border: 1px dashed #8960cf;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #21143b, #110b24);
+  text-align: center;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+.poster-upload__zone:hover,
+.poster-upload__zone.is-dragging {
+  border-color: #c6a0ff;
+  background: #29174a;
+  box-shadow: 0 0 24px #9254ff33;
+}
+
+.poster-upload__icon {
+  color: #c6a0ff;
+  filter: drop-shadow(0 0 10px #9254ff);
+}
+
+.poster-upload__zone strong {
+  color: #eee3ff;
+  font-size: 14px;
+}
+
+.poster-upload__zone p,
+.poster-upload__zone small {
+  margin: 0;
+  color: #b6a2d4;
+  font-size: 12px;
+}
+
+.poster-upload__filename {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.poster-upload__filename small {
+  display: block;
+  margin-top: 6px;
+}
+
+.poster-upload__actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.poster-upload__actions button {
+  padding: 9px 16px;
+  border: 1px solid #a477ee;
+  border-radius: 7px;
+  background: #6840b0;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.poster-upload__actions button:hover:not(:disabled) {
+  background: #8554d4;
+  box-shadow: 0 0 15px #9254ff55;
+}
+
+.poster-upload__actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.poster-upload__actions button:focus-visible {
+  outline: 2px solid #d5bcff;
+  outline-offset: 3px;
+}
+
+.poster-upload__error {
+  margin: 0;
+  color: #ff9aab;
+  font-size: 12px;
+}
+
+.poster-upload__notice {
+  margin: 0;
+  color: #d3baff;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.poster-upload__separator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0;
+  color: #ad97ce;
+  font-size: 10px;
+}
+
+.poster-upload__separator::before,
+.poster-upload__separator::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #513477;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poster-upload__zone {
+    transition: none;
+  }
+}

@@ -1,0 +1,241 @@
+.movie-delete {
+  position: fixed;
+  inset: 0;
+  z-index: 2050;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.movie-delete__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 2, 12, 0.82);
+  backdrop-filter: blur(7px);
+}
+
+.movie-delete__dialog {
+  position: relative;
+  width: min(100%, 490px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 26px;
+  border: 1px solid #a53e59;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #281020, #130a1b);
+  color: #f5dce5;
+  box-shadow: 0 0 50px #c62c4b33;
+  animation: movie-delete-enter 0.35s ease both;
+}
+
+.movie-delete__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.movie-delete__header small {
+  color: #e98198;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.movie-delete__header button {
+  border: none;
+  background: transparent;
+  color: #d3a0b0;
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.movie-delete__hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 0;
+  text-align: center;
+}
+
+.movie-delete__warning-icon {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border: 1px solid #ff536f;
+  border-radius: 50%;
+  background: #4b182c;
+  color: #ff6d87;
+  animation: movie-delete-pulse 2s infinite;
+}
+
+.movie-delete__hero h2 {
+  margin: 0;
+  color: #ff8299;
+  font-size: clamp(20px, 5vw, 26px);
+}
+
+.movie-delete__hero p {
+  margin: 0;
+  color: #bd7186;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.movie-delete__movie {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid #603044;
+  border-radius: 10px;
+  background: #160b19;
+}
+
+.movie-delete__movie img {
+  flex-shrink: 0;
+  width: 64px;
+  height: 94px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.movie-delete__movie div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.movie-delete__movie small {
+  color: #df839a;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.movie-delete__movie strong {
+  font-size: 17px;
+}
+
+.movie-delete__movie p {
+  margin: 0;
+  color: #bc99aa;
+  font-size: 12px;
+}
+
+.movie-delete__warning {
+  padding: 20px 0;
+  color: #e2bcc9;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.movie-delete__warning p {
+  margin: 0 0 10px;
+}
+
+.movie-delete__warning strong {
+  color: #ff8299;
+}
+
+.movie-delete__error {
+  padding: 12px;
+  border: 1px solid #a53e59;
+  border-radius: 8px;
+  background: #4b182c;
+  color: #ffc1cf;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.movie-delete__actions {
+  display: flex;
+  gap: 12px;
+  padding-top: 18px;
+  border-top: 1px solid #603044;
+}
+
+.movie-delete__actions button {
+  flex: 1;
+  padding: 13px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.movie-delete__cancel {
+  border: 1px solid #684355;
+  background: transparent;
+  color: #e2bcc9;
+}
+
+.movie-delete__cancel:hover:not(:disabled) {
+  background: #432334;
+}
+
+.movie-delete__confirm {
+  border: 1px solid #ff536f;
+  background: linear-gradient(135deg, #a92645, #801e3b);
+  color: #fff;
+  letter-spacing: 1px;
+}
+
+.movie-delete__confirm:hover:not(:disabled) {
+  background: #c52d4d;
+  box-shadow: 0 0 22px #ff536f55;
+}
+
+.movie-delete button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.movie-delete button:focus-visible {
+  outline: 2px solid #ffb2c4;
+  outline-offset: 3px;
+}
+
+@keyframes movie-delete-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes movie-delete-pulse {
+  0%, 100% {
+    box-shadow: 0 0 12px #ff536f33;
+  }
+
+  50% {
+    box-shadow: 0 0 30px #ff536f66;
+  }
+}
+
+@media (max-width: 420px) {
+  .movie-delete__dialog {
+    padding: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .movie-delete__dialog,
+  .movie-delete__warning-icon {
+    animation: none;
+  }
+
+  .movie-delete__actions button {
+    transition: none;
+  }
+}

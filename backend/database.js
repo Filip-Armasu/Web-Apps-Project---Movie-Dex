@@ -11,6 +11,18 @@ const db = new sqlite3.Database(dbFile, (err) => {
 });
 
 db.serialize(() => {
+  // Enable foreign key enforcement
+  db.run('PRAGMA foreign_keys = ON', (err) => {
+    if (err) {
+      console.error(
+        'Error enabling foreign keys:',
+        err.message
+      );
+
+      process.exit(1);
+    }
+  });
+
   // 1. Users Entity
   db.run(`CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -66,6 +78,31 @@ db.run(`
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (movie_id) REFERENCES movies(id) ON DELETE CASCADE
   )`);
+
+  // 5. Clean up related data before deleting a movie
+  db.run(`
+    CREATE TRIGGER IF NOT EXISTS trg_movies_delete_dependencies
+    BEFORE DELETE ON movies
+    FOR EACH ROW
+    BEGIN
+      DELETE FROM reviews
+      WHERE movie_id = OLD.id;
+
+      DELETE FROM user_movies
+      WHERE movie_id = OLD.id;
+    END;
+  `, (err) => {
+    if (err) {
+      console.error(
+        'Error creating movie deletion trigger:',
+        err.message
+      );
+
+      process.exit(1);
+    }
+
+    console.log('Movie deletion trigger is ready.');
+  });
 });
 
 module.exports = db;

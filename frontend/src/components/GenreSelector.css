@@ -1,0 +1,138 @@
+.genre-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.genre-selector__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #b6a2d4;
+  font-size: 12px;
+}
+
+.genre-selector__header small {
+  color: #c6a0ff;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.genre-selector__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.genre-selector__chip {
+  padding: 8px 13px;
+  border: 1px solid #493364;
+  border-radius: 30px;
+  background: #1b122f;
+  color: #b7a6ce;
+  font-size: 12px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  transition: all 0.2s ease;
+}
+
+.genre-selector__chip:hover:not(:disabled) {
+  color: #e8d6ff;
+  border-color: #a77aef;
+  transform: translateY(-2px);
+}
+
+.genre-selector__chip.is-selected {
+  background: linear-gradient(135deg, #432175, #352065);
+  border-color: #b984ff;
+  color: #f0ddff;
+  box-shadow:
+    0 0 12px #9254ff55,
+    inset 0 0 8px #9254ff22;
+}
+
+.genre-selector__chip.is-selected span {
+  color: #d7baff;
+}
+
+.genre-selector__custom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid #3c295a;
+}
+
+.genre-selector__custom-row {
+  display: flex;
+  gap: 8px;
+}
+
+.genre-selector__custom-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.genre-selector__custom-row button {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border: 1px solid #a477ee;
+  border-radius: 8px;
+  background: #573493;
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.genre-selector__custom-row button:hover:not(:disabled) {
+  background: #7844cb;
+  box-shadow: 0 0 14px #9254ff55;
+}
+
+.genre-selector button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.genre-selector button:focus-visible {
+  outline: 2px solid #d5bcff;
+  outline-offset: 3px;
+}
+
+.genre-selector__summary {
+  padding: 14px;
+  border: 1px solid #493364;
+  border-radius: 9px;
+  background: #1b1033;
+}
+
+.genre-selector__summary small {
+  color: #a68bc9;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.genre-selector__summary p {
+  margin: 8px 0;
+  color: #d8baff;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.genre-selector__error {
+  margin: 0;
+  color: #ff9aab;
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .genre-selector__chip {
+    transition: none;
+    transform: none !important;
+  }
+}

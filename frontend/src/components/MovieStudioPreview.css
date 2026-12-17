@@ -1,0 +1,329 @@
+.studio-preview {
+  width: min(100%, 280px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  isolation: isolate;
+}
+
+.studio-preview__stage {
+  width: 100%;
+  perspective: 1000px;
+}
+
+.studio-preview__card {
+  --rotate-x: 0deg;
+  --rotate-y: 0deg;
+  --light-x: 50%;
+  --light-y: 50%;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border: 1px solid #b68bff;
+  border-radius: 16px;
+  background: #100a24;
+  transform: rotateX(var(--rotate-x)) rotateY(var(--rotate-y));
+  transition: transform 0.18s ease-out;
+  box-shadow: 0 0 12px #ad78ff88,
+              0 0 38px #7541ff4d,
+              0 20px 45px #0007;
+}
+
+.studio-preview__poster,
+.studio-preview__placeholder {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.studio-preview__poster {
+  object-fit: cover;
+  object-position: center;
+}
+
+.studio-preview__placeholder {
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 35%, #8c5aff73, transparent 45%),
+    radial-gradient(circle at 80% 10%, #4082ff40, transparent 45%),
+    linear-gradient(150deg, #201441, #080617);
+}
+
+.studio-preview__planet {
+  position: absolute;
+  top: 21%;
+  left: 23%;
+  width: 54%;
+  aspect-ratio: 1;
+  border: 1px solid #c5a6ffcc;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%,
+    #9c79e9, #3b246f 35%, #0c081e 75%);
+  box-shadow: 0 0 45px #8f59ff66,
+              inset -15px -15px 25px #0008;
+}
+
+.studio-preview__orbit {
+  position: absolute;
+  top: 32%;
+  left: 6%;
+  width: 88%;
+  height: 16%;
+  border: 1px solid #b4a0ffb3;
+  border-radius: 50%;
+  transform: rotate(-28deg);
+  box-shadow: 0 0 12px #a37dff80;
+}
+
+.studio-preview__orbit--second {
+  left: 2%;
+  width: 96%;
+  height: 21%;
+  opacity: 0.45;
+}
+
+.studio-preview__symbol {
+  position: absolute;
+  top: 16%;
+  right: 16%;
+  color: #e0ccff;
+  font-size: 30px;
+  text-shadow: 0 0 20px #b58aff;
+  animation: studio-pulse 3s ease-in-out infinite;
+}
+
+.studio-preview__shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom,
+    #0603124d, transparent 28%, transparent 40%,
+    #060312cc 78%, #080615);
+  pointer-events: none;
+}
+
+.studio-preview__hologram {
+  position: absolute;
+  inset: 0;
+  opacity: 0.42;
+  background:
+    radial-gradient(circle at var(--light-x) var(--light-y),
+      #dcc8ffb3, transparent 42%),
+    linear-gradient(125deg, transparent 20%,
+      #73d2ff59 40%, #d078ff40 55%, transparent 75%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.studio-preview__stage:hover .studio-preview__hologram {
+  opacity: 0.75;
+}
+
+.studio-preview__scan {
+  position: absolute;
+  top: -25%;
+  left: 0;
+  width: 100%;
+  height: 20%;
+  background: linear-gradient(to bottom,
+    transparent, #a782ff26, #d3beff80, transparent);
+  animation: studio-scan 5s linear infinite;
+  pointer-events: none;
+}
+
+.studio-preview__frame {
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #dac4ff40;
+  border-radius: 11px;
+  pointer-events: none;
+}
+
+.studio-preview__badge {
+  position: absolute;
+  top: 17px;
+  left: 17px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid #c3a0ff80;
+  border-radius: 5px;
+  background: #0f0822cc;
+  color: #e4d3ff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.studio-preview__badge span,
+.studio-preview__status span {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #c4a0ff;
+  box-shadow: 0 0 10px #b083ff;
+  animation: studio-pulse 2s ease-in-out infinite;
+}
+
+.studio-preview__content {
+  position: absolute;
+  right: 20px;
+  bottom: 23px;
+  left: 20px;
+  min-width: 0;
+}
+
+.studio-preview__number {
+  margin: 0 0 10px;
+  color: #d3baff;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2px;
+}
+
+.studio-preview__content h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 0 0 12px;
+  color: white;
+  font-size: clamp(20px, 2.5vw, 26px);
+  line-height: 1.2;
+  font-weight: 800;
+  text-shadow: 0 2px 15px #000b;
+}
+
+.studio-preview__genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 64px;
+  overflow: hidden;
+}
+
+.studio-preview__genres span {
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid #b68bff99;
+  border-radius: 5px;
+  background: #6e3fb459;
+  color: #f0e5ff;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.studio-preview__genres small {
+  color: #c5b4dc;
+  font-size: 11px;
+}
+
+.studio-preview__platform {
+  position: relative;
+  width: 85%;
+  height: 30px;
+  margin-top: 15px;
+}
+
+.studio-preview__platform div {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #a46fff99;
+  border-radius: 50%;
+  box-shadow: 0 0 18px #914bff59;
+  animation: studio-platform 3s ease-in-out infinite;
+}
+
+.studio-preview__platform div:nth-child(2) {
+  inset: 5px 12%;
+  animation-delay: 0.4s;
+}
+
+.studio-preview__platform div:nth-child(3) {
+  inset: 10px 24%;
+  background: #a163ff40;
+  animation-delay: 0.8s;
+}
+
+.studio-preview__status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: #bca0ff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-align: center;
+}
+
+@keyframes studio-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@keyframes studio-scan {
+  0% { top: -25%; opacity: 0; }
+  10%, 85% { opacity: 1; }
+  100% { top: 110%; opacity: 0; }
+}
+
+@keyframes studio-platform {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@media (max-width: 760px) {
+  .studio-preview {
+    width: min(100%, 220px);
+  }
+
+  .studio-preview__content {
+    right: 15px;
+    bottom: 18px;
+    left: 15px;
+  }
+
+  .studio-preview__content h3 {
+    font-size: 20px;
+  }
+
+  .studio-preview__badge {
+    top: 12px;
+    left: 12px;
+    font-size: 8px;
+  }
+
+  .studio-preview__status {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-preview * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .studio-preview__card {
+    transform: none !important;
+  }
+
+  .studio-preview__scan {
+    display: none;
+  }
+}

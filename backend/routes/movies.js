@@ -6,99 +6,279 @@ router.use(requireAuth);
 
 function isValidPosterUrl(value) {
   if (typeof value !== 'string') return false;
-  const trimmed = value.trim();
-  if (trimmed === '') return true; // treated as optional / null
 
+  const trimmed = value.trim();
+
+  if (trimmed === '') return true;
+
+  // Reject excessively long URLs and unsafe characters
+  if (
+    trimmed.length > 2048 ||
+    /[\u0000-\u001F\u007F\\]/.test(trimmed)
+  ) {
+    return false;
+  }
+
+  // Allow local movie poster assets
   if (trimmed.startsWith('/')) {
-    return !trimmed.startsWith('//');
+    return /^\/posters\/[a-zA-Z0-9 _-]+\.(jpg|jpeg|png|webp|gif|svg)$/i.test(trimmed);
+  }
+
+  // Allow external HTTP and HTTPS image URLs
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return false;
   }
 
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+
+    return (
+      (parsed.protocol === 'http:' ||
+        parsed.protocol === 'https:') &&
+      Boolean(parsed.hostname) &&
+      !parsed.username &&
+      !parsed.password
+    );
   } catch {
     return false;
   }
 }
 
+// Movie field length limits
+const MOVIE_LIMITS = {
+  title: 200,
+  director: 150,
+  genre: 100,
+  description: 3000,
+};
+
+// Validate and normalize movie input
+function validateMovieInput(body, partial = false) {
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Array.isArray(body)
+  ) {
+    return {
+      error: 'Request body must be an object.'
+    };
+  }
+
+  const allowedFields = [
+    'title',
+    'director',
+    'release_year',
+    'genre',
+    'description',
+    'poster_url'
+  ];
+
+  const unknownFields = Object.keys(body).filter(
+    key => !allowedFields.includes(key)
+  );
+
+  if (unknownFields.length > 0) {
+    return {
+      error: 'Request contains unsupported fields.'
+    };
+  }
+
+  if (partial && Object.keys(body).length === 0) {
+    return {
+      error: 'At least one field must be provided.'
+    };
+  }
+
+  const values = {};
+
+  // Validate title
+  if (!partial || body.title !== undefined) {
+    if (
+      typeof body.title !== 'string' ||
+      body.title.trim() === ''
+    ) {
+      return {
+        error: 'Title must be a non-empty string.'
+      };
+    }
+
+    const title = body.title.trim();
+
+    if (title.length > MOVIE_LIMITS.title) {
+      return {
+        error: 'Title must be 200 characters or fewer.'
+      };
+    }
+
+    values.title = title;
+  }
+
+  // Validate optional text fields
+  for (const field of [
+    'director',
+    'genre',
+    'description'
+  ]) {
+    const value = body[field];
+
+    if (value === undefined && partial) {
+      continue;
+    }
+
+    if (value === undefined || value === null) {
+      values[field] = null;
+      continue;
+    }
+
+    if (typeof value !== 'string') {
+      return {
+        error: `${field} must be text or null.`
+      };
+    }
+
+    const trimmed = value.trim();
+
+    if (trimmed.length > MOVIE_LIMITS[field]) {
+      return {
+        error: `${field} must be ${MOVIE_LIMITS[field]} characters or fewer.`
+      };
+    }
+
+    values[field] = trimmed || null;
+  }
+
+  // Validate release year
+  const year = body.release_year;
+
+  if (!partial || year !== undefined) {
+    if (
+      year === undefined ||
+      year === null ||
+      year === ''
+    ) {
+      values.release_year = null;
+    } else {
+      const maxYear = new Date().getFullYear() + 5;
+
+      if (
+        !Number.isInteger(year) ||
+        year < 1888 ||
+        year > maxYear
+      ) {
+        return {
+          error: `Release year must be an integer between 1888 and ${maxYear}.`
+        };
+      }
+
+      values.release_year = year;
+    }
+  }
+
+  // Validate poster URL
+  const poster = body.poster_url;
+
+  if (!partial || poster !== undefined) {
+    if (poster === undefined || poster === null) {
+      values.poster_url = null;
+    } else {
+      if (!isValidPosterUrl(poster)) {
+        return {
+          error: 'Poster must be a valid HTTP/HTTPS URL or a local /posters/ image path.'
+        };
+      }
+
+      values.poster_url = poster.trim() || null;
+    }
+  }
+
+  return { values };
+}
+
+
 // 1. CREATE: POST /api/movies
 router.post('/', (req, res) => {
+  // Authentication check
   if (!req.user?.id) {
-    return res.status(401).json({ error: 'Unauthorized.' });
+    return res.status(401).json({
+      error: 'Unauthorized.'
+    });
   }
 
+  // Administrator authorization check
   if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Forbidden. Only admins can add movies.' });
+    return res.status(403).json({
+      error: 'Forbidden. Only admins can add movies.'
+    });
   }
 
-  const { title, director, release_year, genre, description, poster_url } = req.body;
+  // Validate and normalize movie input
+  const validation = validateMovieInput(req.body);
 
-  if (!title || String(title).trim() === '') {
-    return res.status(400).json({ error: 'Title is required.' });
+  if (validation.error) {
+    return res.status(400).json({
+      error: validation.error
+    });
   }
 
-  let parsedYear = null;
-  if (release_year !== undefined && release_year !== null && String(release_year).trim() !== '') {
-    const yearNum = Number(release_year);
-    const maxYear = new Date().getFullYear() + 5;
-    if (!Number.isInteger(yearNum) || yearNum < 1888 || yearNum > maxYear) {
-      return res.status(400).json({ error: `Release year must be a valid integer between 1888 and ${maxYear}.` });
-    }
-    parsedYear = yearNum;
-  }
+  const {
+    title,
+    director,
+    release_year,
+    genre,
+    description,
+    poster_url
+  } = validation.values;
 
-  const cleanString = (val) => {
-    if (val === undefined || val === null) return null;
-    if (typeof val !== 'string') return Symbol('invalid');
-    const trimmed = val.trim();
-    return trimmed === '' ? null : trimmed;
-  };
-
-  const cleanDirector = cleanString(director);
-  const cleanGenre = cleanString(genre);
-  const cleanDescription = cleanString(description);
-
-  if ([cleanDirector, cleanGenre, cleanDescription].some((v) => typeof v === 'symbol')) {
-    return res.status(400).json({ error: 'Director, genre, and description must be text.' });
-  }
-
-  let cleanPosterUrl = null;
-  if (poster_url !== undefined && poster_url !== null) {
-    if (!isValidPosterUrl(poster_url)) {
-      return res.status(400).json({ error: 'Poster URL must be a valid http or https URL.' });
-    }
-    const trimmedPoster = String(poster_url).trim();
-    cleanPosterUrl = trimmedPoster === '' ? null : trimmedPoster;
-  }
-
+  // Insert the movie into the global catalog
   const sql = `
-    INSERT INTO movies (title, director, release_year, genre, description, poster_url, user_id)
+    INSERT INTO movies (
+      title,
+      director,
+      release_year,
+      genre,
+      description,
+      poster_url,
+      user_id
+    )
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `;
 
   const params = [
-    String(title).trim(),
-    cleanDirector,
-    parsedYear,
-    cleanGenre,
-    cleanDescription,
-    cleanPosterUrl,
-    req.user.id,
+    title,
+    director,
+    release_year,
+    genre,
+    description,
+    poster_url,
+    req.user.id
   ];
 
   db.run(sql, params, function (err) {
     if (err) {
       console.error(err);
-      return res.status(500).json({ error: 'Internal server error' });
+
+      return res.status(500).json({
+        error: 'Internal server error'
+      });
     }
 
-    db.get('SELECT * FROM movies WHERE id = ?', [this.lastID], (err, movie) => {
-      if (err) {
-        console.error(err);
-        return res.status(500).json({ error: 'Internal server error' });
+    db.get(
+      'SELECT * FROM movies WHERE id = ?',
+      [this.lastID],
+      (selectErr, movie) => {
+        if (selectErr || !movie) {
+          console.error(selectErr || 'Created movie not found.');
+
+          return res.status(500).json({
+            error: 'Internal server error'
+          });
+        }
+
+        return res.status(201).json({
+          movie
+        });
       }
-      return res.status(201).json({ movie });
-    });
+    );
   });
 });
 
@@ -166,121 +346,100 @@ router.get('/', (req, res) => {
 
 // 3. UPDATE: PATCH /api/movies/:id
 router.patch('/:id', (req, res) => {
+  // Authentication check
   if (!req.user?.id) {
-    return res.status(401).json({ error: 'Unauthorized.' });
+    return res.status(401).json({
+      error: 'Unauthorized.'
+    });
   }
 
+  // Administrator authorization check
   if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Forbidden. Admin access required.' });
+    return res.status(403).json({
+      error: 'Forbidden. Admin access required.'
+    });
   }
 
+  // Validate movie ID
   const movieId = Number(req.params.id);
-  if (!Number.isInteger(movieId) || movieId <= 0) {
-    return res.status(400).json({ error: 'Invalid movie ID.' });
+
+  if (!Number.isSafeInteger(movieId) || movieId <= 0) {
+    return res.status(400).json({
+      error: 'Invalid movie ID.'
+    });
   }
 
-  const { title, director, release_year, genre, description, poster_url } = req.body;
+  // Validate partial movie input
+  const validation = validateMovieInput(req.body, true);
 
-  db.get('SELECT * FROM movies WHERE id = ?', [movieId], (err, movie) => {
-    if (err) {
-      console.error(err);
-      return res.status(500).json({ error: 'Internal server error' });
+  if (validation.error) {
+    return res.status(400).json({
+      error: validation.error
+    });
+  }
+
+  const values = validation.values;
+
+  // Only update validated fields
+  const fields = Object.keys(values);
+
+  if (fields.length === 0) {
+    return res.status(400).json({
+      error: 'At least one field must be provided.'
+    });
+  }
+
+  const assignments = fields
+    .map(field => `${field} = ?`)
+    .join(', ');
+
+  const params = [
+    ...fields.map(field => values[field]),
+    movieId
+  ];
+
+  const updateSql = `
+    UPDATE movies
+    SET ${assignments}
+    WHERE id = ?
+  `;
+
+  db.run(updateSql, params, function (updateErr) {
+    if (updateErr) {
+      console.error(updateErr);
+
+      return res.status(500).json({
+        error: 'Internal server error'
+      });
     }
 
-    if (!movie) {
-      return res.status(404).json({ error: 'Movie not found.' });
+    if (this.changes === 0) {
+      return res.status(404).json({
+        error: 'Movie not found.'
+      });
     }
 
-    let updatedTitle = movie.title;
-    if (title !== undefined) {
-      if (typeof title !== 'string' || title.trim() === '') {
-        return res.status(400).json({ error: 'Title must be a non-empty string.' });
-      }
-      updatedTitle = title.trim();
-    }
+    // Return the updated movie
+    db.get(
+      'SELECT * FROM movies WHERE id = ?',
+      [movieId],
+      (selectErr, updatedMovie) => {
+        if (selectErr) {
+          console.error(selectErr);
 
-    let updatedYear = movie.release_year;
-    if (release_year !== undefined) {
-      if (release_year === null || String(release_year).trim() === '') {
-        updatedYear = null;
-      } else {
-        const yearNum = Number(release_year);
-        const maxYear = new Date().getFullYear() + 5;
-        if (!Number.isInteger(yearNum) || yearNum < 1888 || yearNum > maxYear) {
-          return res.status(400).json({
-            error: `Release year must be a valid integer between 1888 and ${maxYear}.`
+          return res.status(500).json({
+            error: 'Internal server error'
           });
         }
-        updatedYear = yearNum;
-      }
-    }
 
-    const cleanOptionalText = (val, currentVal) => {
-      if (val === undefined) return { ok: true, value: currentVal };
-      if (val === null) return { ok: true, value: null };
-      if (typeof val !== 'string') return { ok: false };
-      const trimmed = val.trim();
-      return { ok: true, value: trimmed === '' ? null : trimmed };
-    };
-
-    const dirRes = cleanOptionalText(director, movie.director);
-    const genreRes = cleanOptionalText(genre, movie.genre);
-    const descRes = cleanOptionalText(description, movie.description);
-
-    if (!dirRes.ok || !genreRes.ok || !descRes.ok) {
-      return res.status(400).json({ error: 'Optional fields must be text or null.' });
-    }
-
-    let updatedPosterUrl = movie.poster_url ?? null;
-    if (poster_url !== undefined) {
-      if (poster_url === null || (typeof poster_url === 'string' && poster_url.trim() === '')) {
-        updatedPosterUrl = null;
-      } else if (typeof poster_url === 'string') {
-        const trimmedUrl = poster_url.trim();
-        try {
-          const parsed = new URL(trimmedUrl);
-          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-            return res.status(400).json({ error: 'Poster URL must use http or https.' });
-          }
-          updatedPosterUrl = trimmedUrl;
-        } catch {
-          return res.status(400).json({ error: 'Poster URL must be a valid URL.' });
-        }
-      } else {
-        return res.status(400).json({ error: 'Poster URL must be a valid URL or null.' });
-      }
-    }
-
-    const updateSql = `
-      UPDATE movies
-      SET title = ?, director = ?, release_year = ?, genre = ?, description = ?, poster_url = ?
-      WHERE id = ?
-    `;
-
-    db.run(
-      updateSql,
-      [
-        updatedTitle,
-        dirRes.value,
-        updatedYear,
-        genreRes.value,
-        descRes.value,
-        updatedPosterUrl,
-        movieId
-      ],
-      function (updateErr) {
-        if (updateErr) {
-          console.error(updateErr);
-          return res.status(500).json({ error: 'Internal server error' });
+        if (!updatedMovie) {
+          return res.status(404).json({
+            error: 'Movie not found.'
+          });
         }
 
-        db.get('SELECT * FROM movies WHERE id = ?', [movieId], (selectErr, updatedMovie) => {
-          if (selectErr) {
-            console.error(selectErr);
-            return res.status(500).json({ error: 'Internal server error' });
-          }
-
-          return res.status(200).json({ movie: updatedMovie });
+        return res.status(200).json({
+          movie: updatedMovie
         });
       }
     );
@@ -289,40 +448,50 @@ router.patch('/:id', (req, res) => {
 
 // 4. DELETE: DELETE /api/movies/:id
 router.delete('/:id', (req, res) => {
+  // Authentication check
   if (!req.user?.id) {
-    return res.status(401).json({ error: 'Unauthorized.' });
+    return res.status(401).json({
+      error: 'Unauthorized.'
+    });
   }
 
+  // Administrator authorization check
   if (req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Forbidden. Admin access required.' });
+    return res.status(403).json({
+      error: 'Forbidden. Admin access required.'
+    });
   }
 
+  // Validate movie ID
   const movieId = Number(req.params.id);
-  if (!Number.isInteger(movieId) || movieId <= 0) {
-    return res.status(400).json({ error: 'Invalid movie ID.' });
+
+  if (!Number.isSafeInteger(movieId) || movieId <= 0) {
+    return res.status(400).json({
+      error: 'Invalid movie ID.'
+    });
   }
 
-  db.get('SELECT * FROM movies WHERE id = ?', [movieId], (err, movie) => {
+  // The database trigger automatically removes
+  // related reviews and user movie entries.
+  const sql = 'DELETE FROM movies WHERE id = ?';
+
+  db.run(sql, [movieId], function (err) {
     if (err) {
-      console.error(err);
-      return res.status(500).json({ error: 'Internal server error' });
+      console.error('Movie deletion failed:', err);
+
+      return res.status(500).json({
+        error: 'Internal server error'
+      });
     }
 
-    if (!movie) {
-      return res.status(404).json({ error: 'Movie not found.' });
+    if (this.changes === 0) {
+      return res.status(404).json({
+        error: 'Movie not found.'
+      });
     }
 
-    db.run('DELETE FROM movies WHERE id = ?', [movieId], function (deleteErr) {
-      if (deleteErr) {
-        console.error(deleteErr);
-        return res.status(500).json({ error: 'Internal server error' });
-      }
-
-      if (this.changes === 0) {
-        return res.status(404).json({ error: 'Movie not found.' });
-      }
-
-      return res.status(200).json({ message: 'Movie deleted successfully.' });
+    return res.status(200).json({
+      message: 'Movie deleted successfully.'
     });
   });
 });

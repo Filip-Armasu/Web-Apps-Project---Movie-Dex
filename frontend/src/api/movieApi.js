@@ -48,3 +48,33 @@ export async function getMovies({
 
   return data.movies.map(normalizeMovie)
 }
+
+// Create a new movie (administrator only)
+export async function createMovie(payload, signal) {
+  const data = await apiRequest('/api/movies', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    signal,
+  })
+
+  return normalizeMovie(data.movie)
+}
+
+// Update an existing movie (administrator only)
+export async function updateMovie(movieId, payload, signal) {
+  const data = await apiRequest(`/api/movies/${movieId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+    signal,
+  })
+
+  return normalizeMovie(data.movie)
+}
+
+// Delete an existing movie (administrator only)
+export async function deleteMovie(movieId, signal) {
+  return apiRequest(`/api/movies/${movieId}`, {
+    method: 'DELETE',
+    signal,
+  })
+}

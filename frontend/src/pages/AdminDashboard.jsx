@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Navbar from '../components/Navbar';
-import { getMovies } from '../api/movieApi';
+import MovieEditorPanel from '../components/MovieEditorPanel';
+import MovieDeleteDialog from '../components/MovieDeleteDialog';
+import { getMovies, createMovie, updateMovie, deleteMovie } from '../api/movieApi';
 import './AdminDashboard.css';
 
 const PLACEHOLDER = '/posters/placeholder.svg';
@@ -14,6 +16,7 @@ function AdminDashboard({
   onAdmin,
   onLogout,
   onSessionExpired,
+  onCatalogChanged,
 }) {
   const [movies, setMovies] = useState([]);
   const [search, setSearch] = useState('');
@@ -22,8 +25,13 @@ function AdminDashboard({
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
-  const isAdmin = user?.role === 'admin';
+  // Movie editor panel state
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [editingMovie, setEditingMovie] = useState(null);
+  const [deletingMovie, setDeletingMovie] = useState(null);
+  const [notification, setNotification] = useState(null);
 
+  const isAdmin = user?.role === 'admin';
   // Load the global movie catalog
   useEffect(() => {
     if (!isAdmin) return;
@@ -64,6 +72,171 @@ function AdminDashboard({
 
     return () => controller.abort();
   }, [isAdmin, reloadKey, onSessionExpired]);
+
+  // Automatically dismiss success notifications
+  useEffect(() => {
+    if (!notification) return;
+
+    const timer = setTimeout(() => {
+      setNotification(null);
+    }, 5000);
+
+    return () => clearTimeout(timer);
+  }, [notification]);
+
+  // Create a movie using the existing backend API
+  async function handleCreateMovie(payload) {
+    if (!isAdmin) {
+      throw new Error('Administrator privileges are required.');
+    }
+
+    try {
+      const createdMovie = await createMovie(payload);
+
+      setMovies(previous => [
+        ...previous.filter(movie => movie.id !== createdMovie.id),
+        createdMovie,
+      ]);
+
+      closeMovieEditor();
+
+      setNotification({
+        title: 'Movie successfully forged!',
+        message: createdMovie.title + ' has been added to the catalog.',
+      });
+
+      onCatalogChanged?.();
+      setReloadKey(value => value + 1);
+    } catch (err) {
+      if (err.status === 401) {
+        onSessionExpired?.();
+        return;
+      }
+
+      if (err.status === 403) {
+        throw new Error('Administrator privileges are required.');
+      }
+
+      throw err;
+    }
+  }
+
+  // Open the editor in creation mode
+  function openCreateEditor() {
+    setEditingMovie(null);
+    setIsEditorOpen(true);
+  }
+
+  // Open the editor with existing movie data
+  function openEditEditor(movie) {
+    setEditingMovie(movie);
+    setIsEditorOpen(true);
+  }
+
+  // Close and reset the editor
+  function closeMovieEditor() {
+    setIsEditorOpen(false);
+    setEditingMovie(null);
+  }
+
+  // Update an existing movie
+  async function handleUpdateMovie(payload) {
+    if (!isAdmin) {
+      throw new Error('Administrator privileges are required.');
+    }
+
+    if (!editingMovie) {
+      throw new Error('No movie selected.');
+    }
+
+    try {
+      const updatedMovie = await updateMovie(
+        editingMovie.id,
+        payload
+      );
+
+      setMovies(previous =>
+        previous.map(movie =>
+          movie.id === updatedMovie.id
+            ? updatedMovie
+            : movie
+        )
+      );
+
+      closeMovieEditor();
+
+      setNotification({
+        title: 'Movie successfully reforged!',
+        message: updatedMovie.title + ' has been updated.',
+      });
+
+      onCatalogChanged?.();
+      setReloadKey(value => value + 1);
+
+    } catch (err) {
+      if (err.status === 401) {
+        onSessionExpired?.();
+        return;
+      }
+
+      if (err.status === 403) {
+        throw new Error('Administrator privileges are required.');
+      }
+
+      if (err.status === 404) {
+        throw new Error('This movie no longer exists in the catalog.');
+      }
+
+      throw err;
+    }
+  }
+
+  // Close the deletion confirmation
+  const closeDeleteDialog = useCallback(() => {
+    setDeletingMovie(null);
+  }, []);
+
+  // Permanently delete a movie
+  async function handleDeleteMovie(movie) {
+    if (!isAdmin) {
+      throw new Error('Administrator privileges are required.');
+    }
+
+    try {
+      await deleteMovie(movie.id);
+
+      setMovies(previous =>
+        previous.filter(item => item.id !== movie.id)
+      );
+
+      setGenre('All');
+      closeDeleteDialog();
+
+      setNotification({
+        title: 'Movie successfully erased!',
+        message: movie.title + ' has been removed from the catalog.',
+      });
+
+      onCatalogChanged?.();
+      setReloadKey(value => value + 1);
+
+    } catch (err) {
+      if (err.status === 401) {
+        onSessionExpired?.();
+        return;
+      }
+
+      if (err.status === 403) {
+        throw new Error('Administrator privileges are required.');
+      }
+
+      if (err.status === 404) {
+        throw new Error('This movie no longer exists in the catalog.');
+      }
+
+      throw err;
+    }
+  }
 
   // Extract unique genres from the database
   const genres = [
@@ -307,8 +480,10 @@ function AdminDashboard({
               <button
                 type="button"
                 className="admin-add-button"
-                disabled
-                title="Movie creation will be connected next."
+                disabled={isLoading || Boolean(error)}
+                onClick={openCreateEditor}
+                aria-haspopup="dialog"
+                aria-expanded={isEditorOpen}
               >
                 <span>+</span>
                 Add Movie
@@ -477,7 +652,8 @@ function AdminDashboard({
                               <button
                                 type="button"
                                 className="admin-edit-button"
-                                disabled
+                                disabled={isLoading || Boolean(error)}
+                                onClick={() => openEditEditor(movie)}
                                 aria-label={`Edit ${movie.title}`}
                               >
                                 Edit
@@ -486,7 +662,8 @@ function AdminDashboard({
                               <button
                                 type="button"
                                 className="admin-delete-button"
-                                disabled
+                                disabled={isLoading || Boolean(error)}
+                                onClick={() => setDeletingMovie(movie)}
                                 aria-label={`Delete ${movie.title}`}
                               >
                                 Delete
@@ -521,6 +698,64 @@ function AdminDashboard({
         </div>
 
       </main>
+
+      {/* Operation notification */}
+      {notification && (
+        <div
+          className="admin-notification"
+          role="status"
+        >
+          <div
+            className="admin-notification-icon"
+            aria-hidden="true"
+          >
+            ✓
+          </div>
+
+          <div className="admin-notification-content">
+            <small>DATABASE UPDATED</small>
+            <strong>{notification.title}</strong>
+            <p>{notification.message}</p>
+          </div>
+
+          <button
+            type="butn"
+            aria-label="Dismiss notification"
+            onClick={() => setNotification(null)}
+          >
+            ×
+          </button>
+
+          <div
+            className="admin-notification-progress"
+            aria-hidden="true"
+          />
+        </div>
+      )}
+
+      {/* Movie deletion confirmation */}
+      {deletingMovie && (
+        <MovieDeleteDialog
+          key={deletingMovie.id}
+          movie={deletingMovie}
+          onClose={closeDeleteDialog}
+          onConfirm={handleDeleteMovie}
+        />
+      )}
+
+      {/* Movie creation editor */}
+      {isEditorOpen && (
+        <MovieEditorPanel
+          key={editingMovie?.id ?? 'new'}
+          movie={editingMovie}
+          onClose={closeMovieEditor}
+          onSubmit={
+            editingMovie
+              ? handleUpdateMovie
+              : handleCreateMovie
+          }
+        />
+      )}
 
     </div>
   );

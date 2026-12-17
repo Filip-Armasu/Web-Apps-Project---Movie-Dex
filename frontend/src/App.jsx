@@ -60,6 +60,7 @@ function App() {
   const [isLoadingMovies, setIsLoadingMovies] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
   const [listError, setListError] = useState('')
+  const [catalogRevision, setCatalogRevision] = useState(0)
 
   const sessionRef = useRef(0)
   const updatingRef = useRef(false)
@@ -146,7 +147,12 @@ const clearSession = useCallback((nextPage = 'login') => {
   setCurrentPage(nextPage)
 }, [])
 
-  // Load private movie data after login
+  // Refresh private lists after administrator changes
+  const handleCatalogChanged = useCallback(() => {
+    setCatalogRevision(value => value + 1)
+  }, [])
+
+  // Load private movie data after login or catalog changes
   useEffect(() => {
     if (!user?.id) return
 
@@ -195,7 +201,7 @@ const clearSession = useCallback((nextPage = 'login') => {
     loadUserMovies()
 
     return () => controller.abort()
-  }, [user?.id, clearSession])
+  }, [user?.id, clearSession, catalogRevision])
 
   // Logout and remove private data from React state
   async function handleLogout() {
@@ -319,7 +325,7 @@ function openAdminDashboard() {
   }
 
   // Private data loading screen
-  if (user && isLoadingMovies) {
+  if (user && isLoadingMovies && currentPage !== 'admin') {
     return <div>Loading your movies...</div>
   }
 
@@ -466,7 +472,8 @@ if (currentPage === 'admin' && user) {
 
   return (
     <AdminDashboard
-      user={user}
+        user={user}
+        onCatalogChanged={handleCatalogChanged}
       onDiscover={() => setCurrentPage('home')}
       onWatchlist={() => setCurrentPage('watchlist')}
       onCollection={() => setCurrentPage('collection')}

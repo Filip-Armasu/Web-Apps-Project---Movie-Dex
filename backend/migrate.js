@@ -97,6 +97,42 @@ function migrateReviews() {
       if (err) return finish(err);
 
       console.log('Unique review index is ready.');
+
+      migrateMovieDeletion();
+
+    });
+  });
+}
+// STEP 3: Clean up related data when deleting movies
+function migrateMovieDeletion() {
+  db.run(`
+    CREATE TRIGGER IF NOT EXISTS trg_movies_delete_dependencies
+    BEFORE DELETE ON movies
+    FOR EACH ROW
+    BEGIN
+      DELETE FROM reviews
+      WHERE movie_id = OLD.id;
+
+      DELETE FROM user_movies
+      WHERE movie_id = OLD.id;
+    END;
+  `, (err) => {
+    if (err) return finish(err);
+
+    console.log('Movie deletion trigger is ready.');
+
+    db.all('PRAGMA foreign_key_check', (checkErr, violations) => {
+      if (checkErr) return finish(checkErr);
+
+      if (violations.length > 0) {
+        console.error('Foreign key violations:', violations);
+
+        return finish(
+          new Error('Database contains foreign key violations.')
+        );
+      }
+
+      console.log('Foreign key integrity check passed.');
       console.log('Migration completed successfully!');
 
       finish();
