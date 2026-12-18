@@ -19,12 +19,21 @@ function isValidPosterUrl(value) {
     return false;
   }
 
-  // Allow local movie poster assets
-  if (trimmed.startsWith('/')) {
-    return /^\/posters\/[a-zA-Z0-9 _-]+\.(jpg|jpeg|png|webp|gif|svg)$/i.test(trimmed);
+  // Existing local poster assets
+  if (
+    /^\/posters\/[a-zA-Z0-9 _-]+\.(jpg|jpeg|png|webp|gif|svg)$/i.test(trimmed)
+  ) {
+    return true;
   }
 
-  // Allow external HTTP and HTTPS image URLs
+  // Uploaded poster files
+  if (
+    /^\/uploads\/posters\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(trimmed)
+  ) {
+    return true;
+  }
+
+  // External HTTP and HTTPS URLs
   if (!/^https?:\/\//i.test(trimmed)) {
     return false;
   }
@@ -183,7 +192,7 @@ function validateMovieInput(body, partial = false) {
     } else {
       if (!isValidPosterUrl(poster)) {
         return {
-          error: 'Poster must be a valid HTTP/HTTPS URL or a local /posters/ image path.'
+          error: 'Poster must be a valid HTTP/HTTPS URL, /posters/ path, or /uploads/posters/ path.'
         };
       }
 
@@ -194,24 +203,7 @@ function validateMovieInput(body, partial = false) {
   return { values };
 }
 
-function isValidPosterUrl(value) {
-  if (typeof value !== 'string') return false;
-  const trimmed = value.trim();
-  if (!trimmed) return false;
 
-  // Local uploaded poster (matches UUID + image extension from /api/uploads/poster)
-  if (/^\/uploads\/posters\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(trimmed)) {
-    return true;
-  }
-
-  // External manual URL
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
 
 // 1. CREATE: POST /api/movies
 router.post('/', (req, res) => {
@@ -261,7 +253,7 @@ router.post('/', (req, res) => {
   // Explicit poster_url check (allows both uploaded /uploads/posters/... and http(s) URLs)
   if (poster_url && !isValidPosterUrl(poster_url)) {
     return res.status(400).json({
-      error: 'poster_url must be a valid http(s) URL or an uploaded /uploads/posters/ path.',
+      error: 'poster_url must be a valid HTTP/HTTPS URL, /posters/ path, or /uploads/posters/ path.',
     });
   }
 
@@ -417,7 +409,7 @@ router.patch('/:id', (req, res) => {
     const trimmedPoster = typeof rawPoster === 'string' ? rawPoster.trim() : rawPoster;
     if (trimmedPoster && !isValidPosterUrl(trimmedPoster)) {
       return res.status(400).json({
-        error: 'poster_url must be a valid http(s) URL or an uploaded /uploads/posters/ path.',
+        error: 'poster_url must be a valid HTTP/HTTPS URL, /posters/ path, or /uploads/posters/ path.',
       });
     }
     normalizedBody.poster_url = trimmedPoster || null;

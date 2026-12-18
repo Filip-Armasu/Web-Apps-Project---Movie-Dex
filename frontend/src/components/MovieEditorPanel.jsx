@@ -15,6 +15,7 @@ import {
   getMaxReleaseYear,
 } from '../utils/movieValidation'
 
+import { uploadPoster } from '../api/movieApi'
 import './MovieEditorPanel.css'
 
 function MovieEditorPanel({
@@ -38,11 +39,13 @@ function MovieEditorPanel({
   const [showDiscardConfirm, setShowDiscardConfirm] =
     useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitStage, setSubmitStage] = useState('')
 
   const panelRef = useRef(null)
   const titleInputRef = useRef(null)
   const discardRef = useRef(null)
   const submitLockRef = useRef(false)
+  const uploadedPosterRef = useRef(null)
 
   const isBusy = isSaving || isSubmitting
   const isDirty =
@@ -62,11 +65,19 @@ function MovieEditorPanel({
   }, [posterFile])
 
   function handlePosterFileChange(file) {
+    if (isBusy || submitLockRef.current) return
+
+    uploadedPosterRef.current = null
     setPosterFile(file)
 
     setErrors((previous) => {
       const next = { ...previous }
       delete next.submit
+
+      if (file) {
+        delete next.poster_url
+      }
+
       return next
     })
   }
@@ -232,16 +243,13 @@ function MovieEditorPanel({
       return
     }
 
-    if (posterFile) {
-      setErrors((previous) => ({
-        ...previous,
-        submit: 'Server poster upload is not connected yet. Remove the local image or use a poster URL.',
-      }))
-      return
-    }
+    // A selected file replaces the manually entered URL.
+    const validationForm = posterFile
+      ? { ...form, poster_url: '' }
+      : form
 
     const validationErrors =
-      validateMovieForm(form)
+      validateMovieForm(validationForm)
 
     setErrors(validationErrors)
 
@@ -261,13 +269,10 @@ function MovieEditorPanel({
       return
     }
 
-    const payload = isEdit
-      ? buildMoviePatchPayload(form, movie)
-      : buildMoviePayload(form)
-
     if (
       isEdit &&
-      Object.keys(payload).length === 0
+      !posterFile &&
+      !hasMovieFormChanges(form, movie)
     ) {
       return
     }
@@ -276,16 +281,60 @@ function MovieEditorPanel({
     setIsSubmitting(true)
 
     try {
+      let finalForm = { ...form }
+
+      if (posterFile) {
+        let uploadedUrl
+
+        // Reuse a successful upload if movie saving failed.
+        if (uploadedPosterRef.current?.file === posterFile) {
+          uploadedUrl = uploadedPosterRef.current.url
+        } else {
+          setSubmitStage('uploading')
+
+          uploadedUrl = await uploadPoster(posterFile)
+
+          uploadedPosterRef.current = {
+            file: posterFile,
+            url: uploadedUrl,
+          }
+        }
+
+        finalForm = {
+          ...form,
+          poster_url: uploadedUrl,
+        }
+      }
+
+      const payload = isEdit
+        ? buildMoviePatchPayload(finalForm, movie)
+        : buildMoviePayload(finalForm)
+
+      if (
+        isEdit &&
+        Object.keys(payload).length === 0
+      ) {
+        return
+      }
+
+      setSubmitStage('saving')
+
       await onSubmit(payload)
+
     } catch (error) {
+      const message = error?.status === 401
+        ? 'Your session has expired. Please sign in again.'
+        : error?.message || 'Unable to save movie.'
+
       setErrors((previous) => ({
         ...previous,
-        submit:
-          error.message || 'Unable to save movie.',
+        submit: message,
       }))
+
     } finally {
       submitLockRef.current = false
       setIsSubmitting(false)
+      setSubmitStage('')
     }
   }
 
@@ -416,6 +465,7 @@ function MovieEditorPanel({
                   file={posterFile}
                   onChange={handlePosterFileChange}
                   disabled={isBusy}
+                  uploadStage={submitStage}
                 />
 
                 <div className="poster-upload__separator">
@@ -644,7 +694,9 @@ function MovieEditorPanel({
                 }
               >
                 {isBusy
-                  ? 'Processing...'
+                  ? submitStage === 'uploading'
+                    ? 'Uploading poster...'
+                    : 'Saving movie...'
                   : isEdit
                     ? '✧ SAVE CHANGES'
                     : '✧ FORGE MOVIE'}

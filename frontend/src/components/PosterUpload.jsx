@@ -13,6 +13,7 @@ function PosterUpload({
   file,
   onChange,
   disabled = false,
+  uploadStage = '',
 }) {
   const inputRef = useRef(null)
   const [error, setError] = useState('')
@@ -152,7 +153,11 @@ function PosterUpload({
 
       {file && (
         <p className="poster-upload__notice" role="status">
-          Local preview only. Server upload is not connected yet.
+          {uploadStage === 'uploading'
+            ? 'Uploading your poster to the server...'
+            : uploadStage === 'saving'
+              ? 'Poster uploaded. Saving movie...'
+              : 'Your poster will be uploaded when you save the movie.'}
         </p>
       )}
     </div>

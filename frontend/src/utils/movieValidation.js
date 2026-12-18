@@ -33,8 +33,9 @@ export const MOVIE_LIMITS = Object.freeze({
 
     // Local poster assets
     if (trimmed.startsWith('/')) {
-      return /^\/posters\/[a-zA-Z0-9 _-]+\.(jpg|jpeg|png|webp|gif|svg)$/i.test(
-        trimmed
+      return (
+        /^\/posters\/[a-zA-Z0-9 _-]+\.(jpg|jpeg|png|webp|gif|svg)$/i.test(trimmed) ||
+        /^\/uploads\/posters\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(trimmed)
       )
     }
 

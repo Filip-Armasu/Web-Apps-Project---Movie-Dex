@@ -78,3 +78,28 @@ export async function deleteMovie(movieId, signal) {
     signal,
   })
 }
+
+
+// Upload a movie poster (administrator only)
+export async function uploadPoster(file, signal) {
+  const formData = new FormData()
+
+  formData.append('poster', file)
+
+  const data = await apiRequest('/api/uploads/poster', {
+    method: 'POST',
+    body: formData,
+    signal,
+  })
+
+  if (
+    typeof data?.posterUrl !== 'string' ||
+    !/^\/uploads\/posters\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(
+      data.posterUrl
+    )
+  ) {
+    throw new Error('The server returned an invalid poster URL.')
+  }
+
+  return data.posterUrl
+}
