@@ -2,15 +2,21 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const cookieParser = require('cookie-parser');
+const path = require('path');
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const path = require('path');
-
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+// Serve uploaded assets (including /uploads/posters/...)
+app.use(
+  '/uploads',
+  express.static(path.join(process.cwd(), 'uploads'), {
+    maxAge: '7d',
+    dotfiles: 'ignore',
+  })
+);
 
 app.use(
   cors({
@@ -35,12 +41,23 @@ app.use('/api/reviews', reviewsRouter);
 const watchlistRouter = require('./routes/watchlist');
 app.use('/api/watchlist', watchlistRouter);
 
-// test route
+const uploadsRouter = require('./routes/uploads');
+app.use('/api/uploads', uploadsRouter);
+
+// Test route
 app.get('/', (req, res) => {
-  res.json({ message: "Movie Watchlist API is running" });
+  res.json({ message: 'Movie Watchlist API is running' });
+});
+
+// Fallback error handler (catches any uncaught upload/middleware errors)
+app.use((err, req, res, next) => {
+  console.error(err);
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(400).json({ error: 'Poster must be 5 MB or smaller.' });
+  }
+  res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
 });
 
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
 });
-

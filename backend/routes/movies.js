@@ -194,29 +194,58 @@ function validateMovieInput(body, partial = false) {
   return { values };
 }
 
+function isValidPosterUrl(value) {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+
+  // Local uploaded poster (matches UUID + image extension from /api/uploads/poster)
+  if (/^\/uploads\/posters\/[a-zA-Z0-9_-]+\.(jpg|png|webp)$/i.test(trimmed)) {
+    return true;
+  }
+
+  // External manual URL
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 // 1. CREATE: POST /api/movies
 router.post('/', (req, res) => {
   // Authentication check
   if (!req.user?.id) {
     return res.status(401).json({
-      error: 'Unauthorized.'
+      error: 'Unauthorized.',
     });
   }
 
   // Administrator authorization check
   if (req.user.role !== 'admin') {
     return res.status(403).json({
-      error: 'Forbidden. Only admins can add movies.'
+      error: 'Forbidden. Only admins can add movies.',
     });
   }
 
+  // Normalize camelCase posterUrl if sent by the client
+  const normalizedBody = {
+    ...req.body,
+    poster_url:
+      typeof req.body.poster_url === 'string'
+        ? req.body.poster_url.trim()
+        : typeof req.body.posterUrl === 'string'
+          ? req.body.posterUrl.trim()
+          : req.body.poster_url,
+  };
+
   // Validate and normalize movie input
-  const validation = validateMovieInput(req.body);
+  const validation = validateMovieInput(normalizedBody);
 
   if (validation.error) {
     return res.status(400).json({
-      error: validation.error
+      error: validation.error,
     });
   }
 
@@ -226,8 +255,15 @@ router.post('/', (req, res) => {
     release_year,
     genre,
     description,
-    poster_url
+    poster_url,
   } = validation.values;
+
+  // Explicit poster_url check (allows both uploaded /uploads/posters/... and http(s) URLs)
+  if (poster_url && !isValidPosterUrl(poster_url)) {
+    return res.status(400).json({
+      error: 'poster_url must be a valid http(s) URL or an uploaded /uploads/posters/ path.',
+    });
+  }
 
   // Insert the movie into the global catalog
   const sql = `
@@ -249,16 +285,15 @@ router.post('/', (req, res) => {
     release_year,
     genre,
     description,
-    poster_url,
-    req.user.id
+    poster_url || null,
+    req.user.id,
   ];
 
   db.run(sql, params, function (err) {
     if (err) {
       console.error(err);
-
       return res.status(500).json({
-        error: 'Internal server error'
+        error: 'Internal server error',
       });
     }
 
@@ -268,14 +303,13 @@ router.post('/', (req, res) => {
       (selectErr, movie) => {
         if (selectErr || !movie) {
           console.error(selectErr || 'Created movie not found.');
-
           return res.status(500).json({
-            error: 'Internal server error'
+            error: 'Internal server error',
           });
         }
 
         return res.status(201).json({
-          movie
+          movie,
         });
       }
     );
@@ -349,14 +383,14 @@ router.patch('/:id', (req, res) => {
   // Authentication check
   if (!req.user?.id) {
     return res.status(401).json({
-      error: 'Unauthorized.'
+      error: 'Unauthorized.',
     });
   }
 
   // Administrator authorization check
   if (req.user.role !== 'admin') {
     return res.status(403).json({
-      error: 'Forbidden. Admin access required.'
+      error: 'Forbidden. Admin access required.',
     });
   }
 
@@ -365,16 +399,36 @@ router.patch('/:id', (req, res) => {
 
   if (!Number.isSafeInteger(movieId) || movieId <= 0) {
     return res.status(400).json({
-      error: 'Invalid movie ID.'
+      error: 'Invalid movie ID.',
     });
   }
 
+  // Normalize camelCase posterUrl only if provided
+  const hasPosterField =
+    Object.prototype.hasOwnProperty.call(req.body, 'poster_url') ||
+    Object.prototype.hasOwnProperty.call(req.body, 'posterUrl');
+
+  const rawPoster = Object.prototype.hasOwnProperty.call(req.body, 'poster_url')
+    ? req.body.poster_url
+    : req.body.posterUrl;
+
+  const normalizedBody = { ...req.body };
+  if (hasPosterField) {
+    const trimmedPoster = typeof rawPoster === 'string' ? rawPoster.trim() : rawPoster;
+    if (trimmedPoster && !isValidPosterUrl(trimmedPoster)) {
+      return res.status(400).json({
+        error: 'poster_url must be a valid http(s) URL or an uploaded /uploads/posters/ path.',
+      });
+    }
+    normalizedBody.poster_url = trimmedPoster || null;
+  }
+
   // Validate partial movie input
-  const validation = validateMovieInput(req.body, true);
+  const validation = validateMovieInput(normalizedBody, true);
 
   if (validation.error) {
     return res.status(400).json({
-      error: validation.error
+      error: validation.error,
     });
   }
 
@@ -385,18 +439,12 @@ router.patch('/:id', (req, res) => {
 
   if (fields.length === 0) {
     return res.status(400).json({
-      error: 'At least one field must be provided.'
+      error: 'At least one field must be provided.',
     });
   }
 
-  const assignments = fields
-    .map(field => `${field} = ?`)
-    .join(', ');
-
-  const params = [
-    ...fields.map(field => values[field]),
-    movieId
-  ];
+  const assignments = fields.map((field) => `${field} = ?`).join(', ');
+  const params = [...fields.map((field) => values[field]), movieId];
 
   const updateSql = `
     UPDATE movies
@@ -407,15 +455,14 @@ router.patch('/:id', (req, res) => {
   db.run(updateSql, params, function (updateErr) {
     if (updateErr) {
       console.error(updateErr);
-
       return res.status(500).json({
-        error: 'Internal server error'
+        error: 'Internal server error',
       });
     }
 
     if (this.changes === 0) {
       return res.status(404).json({
-        error: 'Movie not found.'
+        error: 'Movie not found.',
       });
     }
 
@@ -426,20 +473,19 @@ router.patch('/:id', (req, res) => {
       (selectErr, updatedMovie) => {
         if (selectErr) {
           console.error(selectErr);
-
           return res.status(500).json({
-            error: 'Internal server error'
+            error: 'Internal server error',
           });
         }
 
         if (!updatedMovie) {
           return res.status(404).json({
-            error: 'Movie not found.'
+            error: 'Movie not found.',
           });
         }
 
         return res.status(200).json({
-          movie: updatedMovie
+          movie: updatedMovie,
         });
       }
     );
