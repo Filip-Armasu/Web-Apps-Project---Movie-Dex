@@ -5,7 +5,10 @@ const jwt = require('jsonwebtoken');
 const validator = require('validator');
 const db = require('../database'); 
 
-const SECRET_KEY = process.env.JWT_SECRET || 'fallback_secret_key';
+const SECRET_KEY = process.env.JWT_SECRET;
+if (!SECRET_KEY) {
+  throw new Error('JWT_SECRET environment variable is required.');
+}
 
 // User registration route
 router.post('/register', async (req, res) => {

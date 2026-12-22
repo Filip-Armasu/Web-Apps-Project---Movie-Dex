@@ -46,6 +46,12 @@ db.run(`CREATE TABLE IF NOT EXISTS movies (
   FOREIGN KEY(user_id) REFERENCES users(id)
 )`);
 
+db.run(`ALTER TABLE movies ADD COLUMN poster_url TEXT`, (err) => {
+  if (err && !err.message.includes('duplicate column name')) {
+    console.error('Migration error adding poster_url:', err.message);
+  }
+});
+
   // 3. Reviews Entity
   db.run(`CREATE TABLE IF NOT EXISTS reviews (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
