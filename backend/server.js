@@ -44,9 +44,12 @@ app.use('/api/watchlist', watchlistRouter);
 const uploadsRouter = require('./routes/uploads');
 app.use('/api/uploads', uploadsRouter);
 
-// Test route
-app.get('/', (req, res) => {
-  res.json({ message: 'Movie Watchlist API is running' });
+const frontendDist = path.join(__dirname, '..', 'frontend', 'dist');
+app.use(express.static(frontendDist));
+
+// SPA fallback for client-side routes (only non-API, non-upload GETs without file extensions)
+app.get(/^(?!\/(api|uploads)\b)[^.]*$/, (req, res) => {
+  res.sendFile(path.join(frontendDist, 'index.html'));
 });
 
 // Fallback error handler (catches any uncaught upload/middleware errors)

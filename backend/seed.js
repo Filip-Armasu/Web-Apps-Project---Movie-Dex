@@ -12,7 +12,7 @@ if (process.env.NODE_ENV === 'production') {
 
 const db = new sqlite3.Database(
   dbFile,
-  sqlite3.OPEN_READWRITE
+  sqlite3.OPEN_READWRITE || sqlite3.OPEN_CREATE
 );
 
 // Promise helpers

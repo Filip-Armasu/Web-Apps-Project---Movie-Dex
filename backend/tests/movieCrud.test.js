@@ -113,8 +113,15 @@ async function request(
     }
   );
 
-  const data = await response.json();
-
+  const text = await response.text();
+  let data;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(
+      `Expected JSON from ${method} ${endpoint} (status ${response.status}), got: ${text.slice(0, 120)}`
+    );
+  }
   return {
     status: response.status,
     data,
@@ -215,7 +222,7 @@ async function startTestServer() {
       });
     });
 
-    const response = await request('GET', '/');
+    const response = await fetch(`${BASE_URL}/`);
 
     assert.equal(response.status, 200);
 
