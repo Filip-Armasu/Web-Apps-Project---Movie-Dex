@@ -1,8 +1,18 @@
 {
   "dependencies": {
-    "bcryptjs": "^3.0.3",
-    "cookie-parser": "^1.4.7",
-    "jsonwebtoken": "^9.0.3",
-    "validator": "^13.15.35"
+    "bcryptjs": "3.0.3",
+    "cookie-parser": "1.4.7",
+    "jsonwebtoken": "9.0.3",
+    "validator": "13.15.35"
+  },
+  "scripts": {
+    "setup": "npm ci && npm --prefix backend ci && npm --prefix frontend ci",
+    "configure": "node scripts/configure.cjs",
+    "seed": "npm --prefix backend run seed",
+    "build": "npm --prefix frontend run build",
+    "start": "npm run build && npm --prefix backend start",
+    "test": "npm --prefix backend test",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev"
   }
 }

@@ -4,64 +4,121 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const validator = require('validator');
 const db = require('../database'); 
+const { rateLimit } = require('express-rate-limit');
 
 const SECRET_KEY = process.env.JWT_SECRET;
 if (!SECRET_KEY) {
   throw new Error('JWT_SECRET environment variable is required.');
 }
 
+
 // User registration route
 router.post('/register', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
 
-  if (!email || !password) {
-    return res.status(400).json({ error: 'Email and password are required.' });
+  if (
+    typeof email !== 'string' ||
+    typeof password !== 'string' ||
+    !email.trim() ||
+    !password
+  ) {
+    return res.status(400).json({
+      error: 'Email and password are required.'
+    });
   }
-  if (!validator.isEmail(email)) {
-    return res.status(400).json({ error: 'Invalid email format.' });
+
+  const normalizedEmail = email.trim().toLowerCase();
+
+  if (
+    normalizedEmail.length > 254 ||
+    !validator.isEmail(normalizedEmail)
+  ) {
+    return res.status(400).json({
+      error: 'Invalid email format.'
+    });
   }
+
   if (password.length < 6) {
-    return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+    return res.status(400).json({
+      error: 'Password must be at least 6 characters long.'
+    });
+  }
+
+  if (Buffer.byteLength(password, 'utf8') > 72) {
+    return res.status(400).json({
+      error: 'Password must not exceed 72 bytes.'
+    });
   }
 
   try {
-    db.get('SELECT * FROM users WHERE email = ?', [email], async (err, existingUser) => {
-      if (err) {
-        console.error(err);
-        return res.status(500).json({ error: 'Internal server error' });
-      }
-      if (existingUser) {
-        return res.status(409).json({ error: 'Email is already registered.' });
-      }
-
-      const username = email.split('@')[0];
-      const saltRounds = 10;
-      const hashedPassword = await bcrypt.hash(password, saltRounds);
-
-      db.run(
-        'INSERT INTO users (email, username, password) VALUES (?, ?, ?)',
-        [email, username, hashedPassword],
-        function (insertErr) {
-          if (insertErr) {
-            console.error(insertErr);
-            return res.status(500).json({ error: 'Internal server error' });
-          }
-
-          return res.status(201).json({
-            message: 'User registered successfully',
-            user: { id: this.lastID, email, username }
-          });
+    const existingUser = await new Promise((resolve, reject) => {
+      db.get(
+        'SELECT id FROM users WHERE email = ? COLLATE NOCASE',
+        [normalizedEmail],
+        (err, user) => {
+          if (err) return reject(err);
+          resolve(user);
         }
       );
     });
+
+    if (existingUser) {
+      return res.status(409).json({
+        error: 'Email is already registered.'
+      });
+    }
+
+    const username = normalizedEmail.split('@')[0];
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const userId = await new Promise((resolve, reject) => {
+      db.run(
+        'INSERT INTO users (email, username, password) VALUES (?, ?, ?)',
+        [normalizedEmail, username, hashedPassword],
+        function (err) {
+          if (err) return reject(err);
+          resolve(this.lastID);
+        }
+      );
+    });
+
+    return res.status(201).json({
+      message: 'User registered successfully',
+      user: {
+        id: userId,
+        email: normalizedEmail,
+        username
+      }
+    });
   } catch (error) {
+    if (error.code === 'SQLITE_CONSTRAINT') {
+      return res.status(409).json({
+        error: 'Email or username is already registered.'
+      });
+    }
+
     console.error(error);
-    return res.status(500).json({ error: 'Internal server error' });
+
+    return res.status(500).json({
+      error: 'Internal server error'
+    });
+  }
+});
+
+// Login rate limiting
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: {
+    error: 'Too many login attempts. Please try again in 15 minutes.'
   }
 });
 
 // User login route
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
   const { email, password } = req.body;
 
   if (
@@ -292,16 +349,41 @@ const ALLOWED_TYPES = {
   'image/webp': '.webp',
 };
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, avatarDir);
-  },
-  filename: (req, file, cb) => {
-    const ext = ALLOWED_TYPES[file.mimetype];
-    const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
-    cb(null, `avatar-${req.user.id}-${uniqueSuffix}${ext}`);
-  },
-});
+const storage = multer.memoryStorage();
+
+function detectImageExtension(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) {
+    return null;
+  }
+
+  // JPEG
+  if (
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff
+  ) {
+    return '.jpg';
+  }
+
+  // PNG
+  if (
+    buffer.subarray(0, 8).equals(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    )
+  ) {
+    return '.png';
+  }
+
+  // WebP
+  if (
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return '.webp';
+  }
+
+  return null;
+}
 
 const fileFilter = (req, file, cb) => {
   const ext = path.extname(file.originalname || '').toLowerCase();
@@ -326,7 +408,7 @@ const uploadAvatar = multer({
 
 // Avatar upload route
 router.post('/profile/avatar', requireAuth, (req, res) => {
-  uploadAvatar.single('avatar')(req, res, (uploadErr) => {
+  uploadAvatar.single('avatar')(req, res, async (uploadErr) => {
     if (uploadErr) {
       if (uploadErr instanceof multer.MulterError) {
         if (uploadErr.code === 'LIMIT_FILE_SIZE') {
@@ -343,7 +425,31 @@ router.post('/profile/avatar', requireAuth, (req, res) => {
       return res.status(400).json({ error: 'Please upload an avatar image file.' });
     }
 
-    const avatarPath = `/uploads/avatars/${req.file.filename}`;
+    const detectedExt = detectImageExtension(req.file.buffer);
+const expectedExt = ALLOWED_TYPES[req.file.mimetype];
+
+if (!detectedExt || detectedExt !== expectedExt) {
+  return res.status(400).json({
+    error: 'Uploaded file content does not match a valid JPEG, PNG, or WebP image.'
+  });
+}
+
+const filename = `avatar-${req.user.id}-${crypto.randomUUID()}${detectedExt}`;
+const fullPath = path.join(avatarDir, filename);
+
+try {
+  await fs.promises.writeFile(fullPath, req.file.buffer, {
+    flag: 'wx'
+  });
+} catch (error) {
+  console.error('Avatar upload error:', error);
+
+  return res.status(500).json({
+    error: 'Failed to save avatar image.'
+  });
+}
+
+const avatarPath = `/uploads/avatars/${filename}`;
 
     db.run(
       'UPDATE users SET avatar = ? WHERE id = ?',

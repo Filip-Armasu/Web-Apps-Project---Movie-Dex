@@ -419,56 +419,46 @@ separately.
 
 ---
 
+
 ## 9. Installation and Setup
 
 ### Prerequisites
 
-- Node.js compatible with the project's dependencies.
-- npm.
+- Node.js (tested with v26.13.0).
+- npm (tested with v11.20.0).
 - Git.
 
-The latest recorded local development tests were
-performed using Node.js 26.
+### Quick Start
 
-### Development Setup
-
-The frontend and backend currently run as separate
-development processes.
-
-From the project root, install the dependencies:
+From the project root, run these four commands:
 
 ```bash
-npm ci --prefix backend
-npm ci --prefix frontend
-```
-
-Configure `backend/.env` using `backend/.env.example`
-as a reference.
-
-Generate a unique JWT secret for the environment.
-Never commit the actual environment file.
-
-For an existing development database, apply
-the database migration:
-
-```bash
-cd backend && node migrate.js
-```
-
-For a new database, initialize the schema by starting
-the backend before running migrations and seed scripts.
-
-Start the backend from the backend directory:
-
-```bash
+npm run setup
+npm run configure
+npm run seed
 npm start
 ```
 
-Start the frontend in a separate terminal:
+Open the application at http://localhost:3000.
 
-```bash
-npm run dev --prefix frontend
-```
+These commands:
+
+1. Install all dependencies using the committed lockfiles.
+2. Generate a local environment file and a unique JWT secret.
+3. Initialize the SQLite database and populate demo data.
+4. Build the frontend and start the integrated Express server.
+
+The configuration script preserves an existing `.env` file.
+
+Run the seed command only when preparing a fresh
+development or evaluation database.
+
+For subsequent launches, simply run `npm start`.
+
+### Development Mode
+
+The frontend and backend can also run separately
+using the `dev:frontend` and `dev:backend` npm scripts.
 
 Development addresses:
 
@@ -476,6 +466,8 @@ Development addresses:
 - Backend: http://localhost:3000
 
 ### Environment Variables
+
+The environment template is located at `backend/.env.example`.
 
 | Variable | Purpose |
 | --- | --- |
@@ -485,15 +477,21 @@ Development addresses:
 | DB_FILE | SQLite database location |
 | NODE_ENV | Application environment |
 
-### Production Deployment
+The actual `.env` file must never be committed.
 
-Final production deployment is being prepared.
+### Integrated Deployment
 
-The submission version must provide either a
-single-command startup procedure or a public HTTPS URL.
+Express serves both the REST API and the built
+React frontend through a single server.
 
-The final installation instructions and deployment
-address will be updated after deployment verification.
+After initial setup, the entire application can
+be launched with one command: `npm start`.
+
+The startup procedure has been tested using a fresh
+local project copy without an existing environment
+file, database, installed dependencies, or frontend build.
+
+Public HTTPS deployment has not been verified.
 
 ---
 
@@ -501,8 +499,8 @@ address will be updated after deployment verification.
 
 The development seed script provides:
 
-- At least two administrator accounts.
-- At least two regular user accounts.
+- Two administrator accounts.
+- Two regular user accounts.
 - Twenty movie records.
 - Sample watchlist entries.
 - Sample watched movie entries.
@@ -527,17 +525,10 @@ evaluation environment only.
 They must not be reused for personal accounts or
 unrestricted production administrator accounts.
 
-Final evaluation credentials must be confirmed
-against the deployed seed data.
-
 The seed script is located at `backend/seed.js`.
 
-For a fresh, initialized development database,
-run the following from the backend directory:
-
-```bash
-node seed.js
-```
+Database initialization and demo data generation
+are included in the Quick Start procedure.
 
 Do not reseed an existing database without reviewing
 the seed script and backing up existing data.
@@ -548,22 +539,30 @@ the seed script and backing up existing data.
 
 ### Automated Backend Tests
 
-The automated test suite is located at:
+The automated test suite includes:
 
-`backend/tests/movieCrud.test.js`
+- `backend/tests/movieCrud.test.js`
+- `backend/tests/security.test.js`
+- `backend/tests/securityEnvironment.js`
 
-Run the tests from the backend directory:
+Run the tests from the project root:
 
 ```bash
 npm test
 ```
 
-The test suite uses an isolated database copy and
-a temporary backend server to avoid modifying
-the original development database.
+The movie CRUD tests use an isolated copy of the
+development database.
+
+The security tests initialize a separate temporary
+database with seeded evaluation data.
+
+Temporary backend servers and databases are used
+to avoid modifying the original development database.
 
 The latest recorded automated test result was
-30 passed and 0 failed.
+50 passed and 0 failed on December 25, 2026.
+The latest test run completed in 1591.58 ms.
 
 ### Automated Test Coverage
 
@@ -573,7 +572,16 @@ The latest recorded automated test result was
 | Input validation | 9 |
 | Movie CRUD operations | 8 |
 | Related data and deletion integrity | 7 |
-| Total | 30 |
+| Additional security tests | 20 |
+| Total | 50 |
+
+The additional security tests cover authentication,
+role-based authorization, review ownership,
+invalid image content, unsafe poster URLs,
+invalid movie data, incorrect login credentials,
+registration validation, avatar content validation,
+JWT tampering and expiration, logout cookie removal,
+and login rate limiting.
 
 ### Additional Poster API Testing
 
@@ -592,12 +600,16 @@ Twelve additional API checks were performed for:
 - Movie update with an uploaded poster.
 - Movie deletion.
 
-All twelve checks passed.
+All twelve checks passed on December 18, 2026.
 
 These checks were executed separately and are not
-yet part of the committed automated test suite.
+included in the current automated test count.
 
 ### Frontend Integration Testing
+
+On December 25, 2026, ten regular-user and ten
+administrator browser checks passed before the
+latest backend security changes.
 
 Functional browser testing covered:
 
@@ -619,22 +631,59 @@ Functional browser testing covered:
 Run the following from the project root:
 
 ```bash
-npm run build --prefix frontend
+npm run build
 ```
 
-The latest recorded frontend production build
-completed successfully.
+Latest build results recorded on December 25, 2026:
+
+| Metric | Result |
+| --- | --- |
+| Vite version | 8.4.5 |
+| Modules transformed | 66 |
+| CSS bundle | 105.39 kB |
+| JavaScript bundle | 315.43 kB |
+| Build time | 178 ms |
+| Build status | Passed |
+
+### Dependency Security
+
+All 22 direct dependencies are pinned to exact versions.
+
+Dependency lockfiles are maintained for the root,
+backend, and frontend packages.
+
+The latest npm audit checks reported zero known
+dependency vulnerabilities across all three packages.
+
+The backend dependency adjustments were followed
+by successful automated tests and frontend builds.
+
+Login rate limiting uses express-rate-limit 8.7.6.
 
 ### Verification Status
 
-The results above refer to the development snapshot
-at commit `fdacb9a` on December 18, 2026.
+On December 25, 2026, the current development
+snapshot was tested in a fresh temporary project copy.
 
-Final security testing and deployment verification
-remain in progress.
+Verified results include:
 
-Successful functional tests do not establish that
-the application is free of security vulnerabilities.
+- Automatic environment configuration.
+- Preservation of an existing environment file.
+- Fresh database initialization and seeding.
+- All 40 automated tests passing in the earlier fresh copy.
+- Successful frontend production build.
+- Successful integrated backend server startup.
+
+Subsequent security improvements were verified by
+50 passing automated tests and a successful build.
+
+Cross-platform compatibility, public HTTPS deployment,
+and browser regression testing after the latest
+security changes remain unverified.
+
+Successful tests and dependency audits do not
+establish that the application is free of
+security vulnerabilities.
 
 ---
 
@@ -672,15 +721,15 @@ completed before submission.
 | Real database | SQLite |
 | Custom backend | Express |
 | Seed data | Four demo accounts and twenty movies |
-| At least ten automated tests | Thirty passed |
-| At least three access control tests | Six administrator access tests |
+| At least ten automated tests | Fifty passed |
+| At least three access control tests | Authentication, role and ownership tests passed |
 | Contributions from all team members | Git history confirms contributions |
-| README.md | Prepared |
-| SECURITY.md | Draft prepared; final security review pending |
+| README.md | Quick Start and verification evidence |
+| SECURITY.md | Prepared; final security review pending |
 | Environment example | Prepared and tracked in Git |
-| Dependency pinning | Final review pending |
-| Secret management | Final review pending |
-| One-command startup or public HTTPS URL | Pending deployment |
+| Dependency pinning | All 22 direct dependencies pinned |
+| Secret management | Automatic JWT secret generation and ignored local environment file |
+| One-command startup or public HTTPS URL | Integrated startup using npm start |
 
 ---
 
@@ -693,7 +742,11 @@ MovieDex/
 ├── TESTING.md
 ├── REQUIREMENTS.md
 ├── package.json
+├── package-lock.json
 ├── .gitignore
+│
+├── scripts/
+│   └── configure.cjs
 │
 ├── backend/
 │   ├── .env.example
@@ -710,10 +763,13 @@ MovieDex/
 │   │   ├── uploads.js
 │   │   └── watchlist.js
 │   └── tests/
-│       └── movieCrud.test.js
+│       ├── movieCrud.test.js
+│       ├── security.test.js
+│       └── securityEnvironment.js
 │
 └── frontend/
     ├── package.json
+    ├── package-lock.json
     ├── vite.config.js
     ├── public/
     └── src/
@@ -746,6 +802,7 @@ by the team before submission.
 
 ---
 
+
 ## 15. Security Documentation
 
 The application uses server-side authentication,
@@ -756,6 +813,28 @@ Security mechanisms, threat models, implementation
 locations, and recorded verification results are
 documented in `SECURITY.md`.
 
+Additional security measures include:
+
+- Automatic generation of a unique JWT signing secret.
+- Preservation of existing environment configuration.
+- Exact dependency version pinning.
+- Committed dependency lockfiles.
+- Isolated security testing environments.
+- Registration input type validation and email normalization.
+- Password length validation with a 72-byte bcrypt limit.
+- Case-insensitive duplicate email detection.
+- Avatar file signature validation before disk storage.
+- IP-based login rate limiting: 10 failed attempts per
+  15-minute window, returning HTTP 429 when exceeded.
+- Automated rejection of tampered and expired JWTs.
+- Automated verification of logout cookie removal.
+
+The latest automated test suite passed all 50 tests.
+
+The latest npm audit checks reported zero known
+dependency vulnerabilities across the root,
+backend, and frontend packages.
+
 Testing evidence is available in `TESTING.md`.
 Challenge requirements are mapped in `REQUIREMENTS.md`.
 
@@ -763,6 +842,7 @@ Final security review is required before entering
 the 19/20 Challenge.
 
 ---
+
 
 ## Academic Project
 
