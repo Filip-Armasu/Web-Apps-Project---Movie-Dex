@@ -1,3 +1,4 @@
+
 # MovieDex — 19/20 Challenge Requirements
 
 ## 1. Project Overview
@@ -6,18 +7,22 @@
 - University: Romanian-American University
 - Course: Web Application Programming
 - Application type: Full-stack movie discovery and collection management
-- Reference implementation: `fdacb9a`
+- Previous reference implementation: `fdacb9a`
+- Latest verification date: December 25, 2026
 - Status: Final submission preparation
 
-This document maps the course's 19/20 Challenge requirements to the MovieDex implementation and identifies the remaining eligibility checks.
+This document maps the course's 19/20 Challenge
+requirements to the MovieDex implementation and
+identifies the remaining eligibility checks.
 
 ## 2. Functional Requirements
 
 ### F1 — User Accounts
 
-**Status: Implemented**
+**Status: Implemented and functionally tested**
 
-MovieDex supports user registration, login, logout, password hashing and session persistence.
+MovieDex supports user registration, login, logout,
+password hashing and session persistence.
 
 Implementation:
 
@@ -26,15 +31,32 @@ Implementation:
 - `frontend/src/pages/SignUpPage.jsx`
 - `frontend/src/App.jsx`
 
-Final authentication and session security verification remains pending.
+The additional security tests verify rejection of
+incorrect login credentials and unauthenticated requests.
+
+Automatic JWT secret generation has been implemented
+through `scripts/configure.cjs`.
+
+Registration now validates input types, normalizes email
+addresses, detects duplicate emails and enforces the
+72-byte bcrypt password limit.
+
+Login rate limiting allows ten failed requests per IP
+within a 15-minute window.
+
+JWT tampering, token expiration, logout cookie removal
+and login rate limiting passed automated tests.
+Server-side JWT revocation remains unimplemented.
 
 ### F2 — At Least Two User Roles
 
 **Status: Implemented and functionally tested**
 
-The application provides regular user and administrator roles.
+The application provides regular user and
+administrator roles.
 
-Only administrators may create, update and delete movies or upload movie posters.
+Only administrators may create, update and delete
+movies or upload movie posters.
 
 Implementation:
 
@@ -44,7 +66,12 @@ Implementation:
 - `frontend/src/pages/AdminDashboard.jsx`
 - `frontend/src/components/Navbar.jsx`
 
-Six automated movie access control tests and two additional poster access control checks passed.
+Six original automated movie access control tests
+passed. Additional security tests verify rejection
+of unauthenticated and unauthorized operations.
+
+Two historical poster upload access control checks
+also passed.
 
 ### F3 — At Least Three Related Database Entities
 
@@ -57,12 +84,16 @@ MovieDex contains four relational database entities:
 - Reviews
 - User Movies
 
-The database implements primary keys, foreign keys, unique constraints and one-to-many relationships.
+The database implements primary keys, foreign keys,
+unique constraints and one-to-many relationships.
 
 Implementation:
 
 - `backend/database.js`
 - `backend/migrate.js`
+
+Fresh database initialization and automated
+database integrity tests passed.
 
 ### F4 — Full CRUD on At Least Two Entities
 
@@ -74,7 +105,10 @@ Implementation:
 | Reviews | Yes | Yes | Yes | Yes |
 | Personal movie records | Yes | Yes | Yes | Yes |
 
-Movie management is restricted to administrators. Review and personal movie record management is restricted to the corresponding owner.
+Movie management is restricted to administrators.
+
+Review and personal movie record management is
+restricted to the corresponding owner.
 
 Implementation:
 
@@ -85,15 +119,23 @@ Implementation:
 - `frontend/src/pages/CollectionPage.jsx`
 - `frontend/src/pages/WatchlistPage.jsx`
 
-Final cross-account ownership verification remains pending.
+Automated movie CRUD tests passed.
+
+An additional ownership test verifies that a user
+cannot modify another user's review and that the
+original review remains unchanged.
+
+Broader cross-account verification remains pending.
 
 ### F5 — Private Data Per User
 
 **Status: Implemented**
 
-Private user data includes account information, personal watchlists and watched movie collections.
+Private user data includes account information,
+personal watchlists and watched movie collections.
 
-Backend operations use the authenticated user's identity to determine access to personal records.
+Backend operations use the authenticated user's
+identity to determine access to personal records.
 
 Implementation:
 
@@ -103,11 +145,16 @@ Implementation:
 - `frontend/src/pages/WatchlistPage.jsx`
 - `frontend/src/pages/CollectionPage.jsx`
 
+Unauthenticated watchlist access is rejected,
+as verified by the automated security tests.
+
 ### F6 — User-Generated Content
 
-**Status: Implemented**
+**Status: Implemented and functionally tested**
 
-Users can publish ratings and reviews for watched movies. Other authenticated users can read community reviews.
+Users can publish ratings and reviews for watched
+movies. Other authenticated users can read
+community reviews.
 
 Review owners can update and delete their own reviews.
 
@@ -115,19 +162,26 @@ Implementation:
 
 - `backend/routes/movies.js`
 - `backend/routes/reviews.js`
-- `frontend/src/components/ReviewModal.jsx`
-- `frontend/src/components/ReviewFolder.jsx`
+- `frontend/src/pages/CollectionPage.jsx`
 - `frontend/src/pages/HomePage.jsx`
+
+Review creation, editing, deletion and refresh
+persistence were verified during frontend testing.
+
+Cross-account review modification was rejected
+during automated security testing.
 
 Final stored XSS verification remains pending.
 
 ### F7 — Database-Backed Search or Filtering
 
-**Status: Implemented**
+**Status: Implemented and functionally tested**
 
-The movie catalog supports title searches and genre filtering through database queries.
+The movie catalog supports title searches and
+genre filtering through database queries.
 
-Search and filter parameters are passed to SQLite using parameterized queries.
+Search and filter parameters are passed to SQLite
+using parameterized queries.
 
 Implementation:
 
@@ -135,6 +189,8 @@ Implementation:
 - `frontend/src/api/movieApi.js`
 - `frontend/src/pages/HomePage.jsx`
 - `frontend/src/pages/AdminDashboard.jsx`
+
+Final adversarial SQL injection testing remains pending.
 
 ### F8 — File Uploads
 
@@ -149,7 +205,9 @@ MovieDex supports two upload features.
 
 Supported formats include JPEG, PNG and WebP.
 
-Poster uploads additionally implement image signature verification and server-generated filenames.
+Both avatar and poster uploads implement image
+signature verification before disk storage and
+use server-generated filenames.
 
 Implementation:
 
@@ -161,7 +219,17 @@ Implementation:
 - `frontend/src/components/ProfileEditPanel.jsx`
 - `frontend/src/components/MovieEditorPanel.jsx`
 
-Twelve additional poster API checks passed. Final upload security verification remains pending.
+Twelve historical poster API checks passed.
+
+Additional automated security tests verify
+rejection of unauthenticated poster uploads
+and fake PNG content.
+
+Avatar signature validation and valid PNG upload
+and retrieval passed automated tests.
+
+Full image decoding and uploaded-file lifecycle
+management remain subject to further review.
 
 ## 3. Application Size Requirements
 
@@ -175,7 +243,8 @@ Twelve additional poster API checks passed. Final upload security verification r
 | User roles | 2 | 2 |
 | Entities supporting full CRUD | 2 | 3 |
 
-The application exposes 20 API routes in total, including authentication and profile operations.
+The application exposes 20 API routes in total,
+including authentication and profile operations.
 
 ## 4. Technical Requirements
 
@@ -187,10 +256,19 @@ The application exposes 20 API routes in total, including authentication and pro
 | Custom authentication | bcrypt and JWT | Implemented |
 | Server-side authorization | Role and ownership checks | Implemented |
 | Server-side validation | Backend route validation | Implemented |
-| Environment configuration | dotenv and .env.example | Configured |
-| One-command startup or public HTTPS URL | Final deployment | Pending |
+| Environment configuration | dotenv, environment template and configuration script | Verified locally |
+| One-command startup or public HTTPS URL | Integrated startup using npm start | Local server startup verified |
 
-The project does not depend on hosted authentication services.
+The project does not depend on hosted
+authentication services.
+
+Express serves the built React frontend and
+the REST API through a single server.
+
+After initial setup, the entire application
+can be launched using `npm start`.
+
+Public HTTPS deployment has not been verified.
 
 ## 5. Seed Data Requirements
 
@@ -205,7 +283,23 @@ The development seed script provides:
 
 Implementation: `backend/seed.js`
 
-Final deployed seed data and evaluation credentials must be verified before submission.
+Fresh database initialization was tested in
+an isolated temporary project copy.
+
+The creation of four demo accounts and twenty
+movies was confirmed.
+
+All 40 automated tests passed using the earlier
+freshly initialized database.
+
+Evaluation credentials are documented in README.md.
+
+Regular-user and administrator browser login checks
+passed on December 25, 2026, before the latest
+backend security changes.
+
+Final fresh-copy record-count inspection and
+post-security-change browser regression remain pending.
 
 ## 6. Quality Requirements
 
@@ -213,32 +307,75 @@ Final deployed seed data and evaluation credentials must be verified before subm
 | --- | --- | --- |
 | Git version control | Git repository and commit history | Implemented |
 | Contributions from all team members | Recorded Git contributions | Confirmed |
-| README documentation | README.md | Draft prepared |
-| Setup in five commands or fewer | Final startup instructions | Pending |
-| Seeded test accounts | README.md and seed.js | Final verification pending |
-| Security documentation | SECURITY.md | Draft prepared |
+| README documentation | Updated README.md | Prepared |
+| Setup in five commands or fewer | Four Quick Start commands | Implemented |
+| Seeded test accounts | README.md and seed.js | Fresh account creation verified |
+| Security documentation | Updated SECURITY.md | Prepared; final review pending |
 | Environment example | backend/.env.example | Prepared |
-| At least 10 automated tests | 30 passed | Recorded |
-| At least 3 access control tests | 6 passed | Recorded |
-| Pinned dependencies | package.json files | Pending |
-| No committed secrets | Repository security review | Pending |
+| At least 10 automated tests | 50 passed | Verified |
+| At least 3 access control tests | Authentication, role and ownership tests | Verified |
+| Pinned dependencies | All 22 direct dependencies pinned | Completed |
+| Dependency vulnerability review | Root, backend and frontend npm audits | Zero reported vulnerabilities |
+| No committed secrets | Local environment ignored; historical JWT fallback and SESSION_SECRET template identified | Full review pending |
 | Team understanding of security logic | Final team review | Pending |
+
+### Quick Start
+
+The initial setup procedure consists of four
+commands executed from the project root:
+
+```bash
+npm run setup
+npm run configure
+npm run seed
+npm start
+```
+
+The seed command is intended for a fresh
+development or evaluation database.
+
+The procedure was tested in a temporary local
+copy of the current development working tree.
+
+A new Git clone and cross-platform installation
+have not been independently verified.
 
 ## 7. Testing Evidence
 
 | Verification | Recorded result |
 | --- | --- |
-| Automated backend tests | 30 passed |
-| Additional poster API checks | 12 passed |
-| Combined recorded backend checks | 42 passed |
-| Frontend functional testing | Completed |
-| Frontend production build | Successful |
-| Final security review | Pending |
-| Production deployment testing | Pending |
+| Automated backend tests | 50 passed |
+| Additional historical poster API checks | 12 passed |
+| Combined recorded backend checks | 62 passed |
+| Regular-user browser checks | 10 passed |
+| Administrator browser checks | 10 passed |
+| Previous frontend functional testing | Completed |
+| Latest frontend production build | Successful, 178 ms |
+| Dependency vulnerability audits | Zero reported vulnerabilities |
+| Automatic environment configuration | Successful |
+| Fresh database initialization | Successful |
+| Integrated server startup | Successful |
+| Final browser regression testing | Pending |
+| Final adversarial security review | Pending |
+| Public HTTPS deployment testing | Not verified |
 
-Detailed testing information is available in `TESTING.md`.
+The 62 recorded checks include 50 current
+automated tests and 12 separately executed
+historical poster API checks.
 
-Security controls and remaining verification tasks are documented in `SECURITY.md`.
+Running `npm test` executes 50 automated tests.
+The latest run completed in 1591.58 ms with
+zero failures, cancellations or skipped tests.
+
+The 20 manual browser checks were completed before
+the latest backend security changes and are counted
+separately from automated and historical API checks.
+
+Detailed testing information is available
+in `TESTING.md`.
+
+Security controls and remaining verification
+tasks are documented in `SECURITY.md`.
 
 ## 8. Final Eligibility Checklist
 
@@ -254,23 +391,50 @@ Security controls and remaining verification tasks are documented in `SECURITY.m
 - [x] Minimum automated test count achieved.
 - [x] Minimum access control test count achieved.
 - [x] Contributions from all team members recorded.
-- [ ] Final seed data and evaluation credentials verified.
+- [x] Fresh database initialization verified.
+- [x] Automatic environment configuration verified.
+- [x] Initial setup documented in four commands.
+- [x] Direct dependency versions pinned.
+- [x] Dependency vulnerability audits completed.
+- [x] Integrated local server startup verified.
+- [x] Latest automated regression tests passed.
+- [x] Project documentation updated.
+- [x] Regular-user and administrator browser checks passed before latest security changes.
+- [ ] Final fresh-copy seed record-count inspection completed.
 - [ ] Final README and SECURITY.md approved.
-- [ ] Dependency versions pinned.
-- [ ] Repository checked for exposed secrets.
-- [ ] Final security tests completed.
-- [ ] One-command startup or public HTTPS deployment verified.
-- [ ] Final regression tests passed.
+- [x] Preliminary repository history inspection completed.
+- [ ] Complete secret exposure review and any required rotation completed.
+- [ ] Fresh-copy HTTP response and post-security-change browser regression verified.
+- [ ] Final adversarial security tests completed.
 - [ ] Team security review completed.
+- [ ] Final submission version committed and verified.
 
-Checked functional items indicate implementation progress, not independent security certification.
+Checked functional items indicate implementation
+progress and recorded verification results,
+not independent security certification.
 
 ## 9. Challenge Readiness
 
-MovieDex implements all eight required functional areas and exceeds the minimum application size.
+MovieDex implements all eight required functional
+areas and exceeds the documented minimum
+application size.
 
-However, final eligibility depends on completing the remaining technical, security, documentation and deployment requirements.
+The project now includes exact dependency version
+pinning, automatic environment configuration,
+integrated startup, updated documentation and
+50 passing automated tests.
 
-The 19/20 Challenge result depends on the official eligibility review and whether the evaluation agents discover any valid exploits.
+Final eligibility depends on the official
+requirements review and completion of the
+remaining security and submission checks.
 
-This document must be updated against the final submission version.
+The 19/20 Challenge result depends on the
+official eligibility review and whether the
+evaluation agents discover any valid exploits.
+
+Successful functional tests and dependency
+audits do not guarantee the absence of
+security vulnerabilities.
+
+This document must be reviewed against the
+final submission version.

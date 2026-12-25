@@ -1,19 +1,13 @@
 require('dotenv').config();
 
-const sqlite3 = require('sqlite3').verbose();
 const bcrypt = require('bcrypt');
-
-const dbFile = process.env.DB_FILE || 'database.sqlite';
 
 // Development seed only
 if (process.env.NODE_ENV === 'production') {
   throw new Error('Seed is not allowed in production.');
 }
 
-const db = new sqlite3.Database(
-  dbFile,
-  sqlite3.OPEN_READWRITE || sqlite3.OPEN_CREATE
-);
+const db = require("./database");
 
 // Promise helpers
 function run(sql, params = []) {

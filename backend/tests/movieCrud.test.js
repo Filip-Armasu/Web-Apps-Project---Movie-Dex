@@ -222,9 +222,9 @@ async function startTestServer() {
       });
     });
 
-    const response = await fetch(`${BASE_URL}/`);
+    const response = await fetch(`${BASE_URL}/api/watchlist`, { signal: AbortSignal.timeout(10000) });
 
-    assert.equal(response.status, 200);
+    assert.equal(response.status, 401);
 
     console.log('Isolated test server is ready.');
   }
